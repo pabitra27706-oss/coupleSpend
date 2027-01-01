@@ -57,6 +57,9 @@ const settingsPage = (() => {
         </div>
       </div>
 
+      <!-- Spaces (W1+) -->
+      ${window.SpacesUI ? SpacesUI.settingsSection() : ''}
+
       <!-- Partner Section -->
       <div class="settings-section">
         <div class="settings-section-title">Partner</div>
@@ -366,6 +369,8 @@ const settingsPage = (() => {
 
       <div style="height: var(--space-4)"></div>
     `;
+
+    if (window.SpacesUI) SpacesUI.afterSettingsRender();
   }
 
   // ── Build color options ────────────────────
@@ -683,6 +688,22 @@ const settingsPage = (() => {
         console.warn('Notification send failed:', notifErr);
       }
 
+      // ── Step 5b (W1): also add partner to the legacy space ──
+      const _sp = store.state.activeSpace;
+      if (_sp?.legacy && db && COLLECTIONS.SPACES) {
+        try {
+          await db.collection(COLLECTIONS.SPACES).doc(_sp.id).update({
+            memberIds: firebase.firestore.FieldValue.arrayUnion(partnerId),
+            [`roles.${partnerId}`]: 'member',
+            type: 'couple'
+          });
+          await store.reloadSpaces();
+        } catch (spErr) {
+          console.warn('Space member add skipped (rules?):', spErr?.code || spErr?.message);
+        }
+      }
+      if (window.SpacesUI) SpacesUI.logActivity('linked a partner', {});
+
       // ── Step 6: Update local store ─────────
       store.updateProfile({ partnerId });
       await store.loadPartnerProfile(partnerId);
@@ -763,6 +784,21 @@ const settingsPage = (() => {
           // Non-fatal
         }
       }
+
+      // W1: remove partner from the legacy space too, so their
+      // transactions stop loading here (old docs stay untouched).
+      const _sp2 = store.state.activeSpace;
+      if (_sp2?.legacy && partnerId && db && COLLECTIONS.SPACES) {
+        try {
+          await db.collection(COLLECTIONS.SPACES).doc(_sp2.id).update({
+            memberIds: firebase.firestore.FieldValue.arrayRemove(partnerId),
+            [`roles.${partnerId}`]: firebase.firestore.FieldValue.delete()
+          });
+        } catch (spErr) {
+          console.warn('Space member remove skipped (rules?):', spErr?.code || spErr?.message);
+        }
+      }
+      if (window.SpacesUI) SpacesUI.logActivity('unlinked a partner', {});
 
       // Clear store
       store.updateProfile({ partnerId: null });

@@ -76,6 +76,9 @@ async function ensureUserDoc(user) {
       youColor:    'indigo',
       herColor:    'pink',
       partnerId:   null,
+      defaultMode: regMode,
+      upiId:       '',
+      activeSpaceId: null,
       fcmToken:    null,
       notifications: {
         budgetAlert:   true,
@@ -181,6 +184,7 @@ async function handleRegister(event) {
   const partner  = document.getElementById('reg-partner').value.trim();
   const email    = document.getElementById('reg-email').value.trim();
   const currency = document.getElementById('reg-currency').value;
+  const regMode  = document.getElementById('reg-mode')?.value || 'couple';
   const password = document.getElementById('reg-password').value;
   const confirm  = document.getElementById('reg-confirm').value;
   const btn      = document.getElementById('register-btn');
@@ -234,6 +238,9 @@ async function handleRegister(event) {
       youColor:    'indigo',
       herColor:    'pink',
       partnerId:   null,
+      defaultMode: 'solo',
+      upiId:       '',
+      activeSpaceId: null,
       fcmToken:    null,
       notifications: {
         budgetAlert:   true,
@@ -281,6 +288,31 @@ async function handleRegister(event) {
       showToast('success', 'Account created!',
         'Welcome to CoupleSpend'
       );
+    }
+
+    // W1: create the initial space (best-effort — if Firestore rules
+    // for `spaces` are not deployed yet, app.html init creates it
+    // on first load, and the legacy partner flow still works).
+    try {
+      const spaceName = regMode === 'solo' ? 'Personal'
+        : regMode === 'family' ? 'Family'
+        : regMode === 'group' ? 'My Group' : 'Couple Space';
+      const sref = await db.collection(COLLECTIONS.SPACES).add({
+        name: spaceName,
+        type: regMode,
+        ownerId: uid,
+        memberIds: [uid],
+        roles: { [uid]: 'owner' },
+        defaultSplit: { mode: 'equal', percents: {}, shares: {} },
+        currency: currency || 'USD',
+        legacy: false,
+        createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+      });
+      await db.collection(COLLECTIONS.USERS).doc(uid)
+        .update({ activeSpaceId: sref.id }).catch(() => {});
+    } catch (spaceErr) {
+      console.info('Initial space deferred to first app load:', spaceErr?.code || spaceErr?.message);
     }
 
     setTimeout(() => {

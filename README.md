@@ -16,6 +16,24 @@ https://pabitra27706-oss.github.io/coupleSpend/
 
 ---
 
+## Project Docs (read first — full AppFlow docs-system, adapted)
+
+Root manuals (start here in any new chat):
+- [rule.md](rule.md) — operating manual: laws, gates, Spark invariants, definition of done
+- [prompt.md](prompt.md) — self-contained continuation prompt + living state (paste into the next chat)
+
+Planning set in `docs/`:
+- [Workflow](docs/WORKFLOW.md) — website first, Android later for notifications; tracks W0–W4 / A0–A3
+- [Rules](docs/RULES.md) — Spark-free limits, Spaces/split/settle product rules, security & notification rules, gates (PR / merge / deploy / money)
+- [Research](docs/RESEARCH.md) — current-app assessment, competitor evidence, reuse map, hosted-service review, kill test
+- [Roadmap](docs/ROADMAP.md) — numbered phases with "Done means" per phase
+- [Decisions](docs/DECISIONS.md) — anti-re-ask register (owner / agent decisions, licences, open GATEs)
+- [UI Reference](docs/UI_REFERENCE.md) — frozen design tokens, screen inventory, component checklist
+- [Website](docs/WEBSITE.md) — every product page specified; future dedicated site spec
+- Phase records: [`docs/phases/00-docs-baseline.md`](docs/phases/00-docs-baseline.md) (W0 ✅) — one record per phase from W1 on
+
+---
+
 ## Screenshots
 
 ```
@@ -41,6 +59,24 @@ Login Page  →  Dashboard  →  Compare  →  Analytics
 - View partner transactions (read only)
 - Real-time sync between accounts
 - Partner activity notifications
+
+### Spaces, Splits & Money Hub (W1–W4, 2027-01-01)
+- **Spaces**: Solo / Couple / Family / Group — pick a mode at signup
+  (partner optional), invite by link / QR / 6-digit code, switch
+  spaces from the header chip; existing couples migrate automatically
+- **Split & settle**: paid-by + equal/%/exact/shares splits, balances
+  with fewest-payments settle-up, UPI settle links, private
+  transactions
+- **Money Hub** (Budget page): wallets with real balances + transfers,
+  savings goals, bills & subscriptions hub, lent/borrowed/EMI tracker
+- **Quick add** (Dashboard): CSV/UPI statement import with preview +
+  duplicate skip, voice add, receipt-photo text scan (photo never
+  stored), custom categories, comments/reactions, activity log
+- ⚠️ **Deploy `firestore.rules`** (repo root) in Firebase Console ▸
+  Firestore ▸ Rules for the new collections — until then the app runs
+  in legacy-couple fallback mode. See `docs/phases/01-spaces-core.md`
+- 📋 Enhancement path (linking overhaul E1, spacing E2, …):
+  `docs/ENHANCEMENT-PLAN.md` — plan-first, owner review pending
 
 ### Compare
 - Side by side monthly spending

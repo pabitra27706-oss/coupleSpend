@@ -40,7 +40,16 @@ const COLLECTIONS = {
   RECURRING: 'recurring',
   NOTIFICATIONS: 'notifications',
   REPORTS: 'reports',
-  COUPLE: 'couple'
+  COUPLE: 'couple',
+  // W1+ Spaces system (additive; missing fields = legacy behaviour)
+  SPACES: 'spaces',
+  INVITES: 'invites',
+  SETTLEMENTS: 'settlements',
+  WALLETS: 'wallets',
+  GOALS: 'goals',
+  DEBTS: 'debts',
+  COMMENTS: 'comments',
+  ACTIVITY: 'activity'
 };
 
 // ── App Constants ────────────────────────

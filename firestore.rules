@@ -1,0 +1,198 @@
+// ─────────────────────────────────────────
+//  CoupleSpend — Firestore security rules (source of truth)
+//  Written 2027-01-01 with the W1–W4 Spaces upgrade.
+//
+//  ⚠️  DEPLOYMENT PENDING — the owner must publish these rules in
+//      Firebase Console ▸ Firestore Database ▸ Rules (paste the whole
+//      file) or run:  firebase deploy --only firestore:rules
+//      Until deployed, the live project keeps its previous rules and
+//      the app runs in legacy-couple fallback mode (see store.js).
+//
+//  Model:
+//   • users:        readable by any signed-in user (partner/member
+//                   lookup by ID is a core flow), writable only by owner.
+//   • transactions: owner writes; space members read non-private docs;
+//                   legacy docs (no spaceId) readable by the linked
+//                   partner (pre-W1 behaviour, preserved).
+//   • spaces:       members read; owner creates; members/owner update;
+//                   a signed-in user may add THEMSELVES (invite join).
+//   • invites:      space members create; signed-in users redeem
+//                   (single-use + 7-day expiry enforced again in app).
+//   • settlements / wallets / goals / debts / comments / activity:
+//                   space-member scoped via spaceId.
+//   • budgets / recurring / notifications / couple / reports:
+//                   legacy behaviour preserved.
+// ─────────────────────────────────────────
+
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+    function uid() {
+      return request.auth.uid;
+    }
+    function userDoc(id) {
+      return get(/databases/$(database)/documents/users/$(id)).data;
+    }
+    function spaceDoc(spaceId) {
+      return get(/databases/$(database)/documents/spaces/$(spaceId));
+    }
+    function isSpaceMember(spaceId) {
+      return exists(/databases/$(database)/documents/spaces/$(spaceId))
+        && uid() in spaceDoc(spaceId).data.memberIds;
+    }
+    function isSpaceOwner(spaceId) {
+      return exists(/databases/$(database)/documents/spaces/$(spaceId))
+        && spaceDoc(spaceId).data.ownerId == uid();
+    }
+    function spaceRole(spaceId) {
+      return isSpaceMember(spaceId)
+        ? spaceDoc(spaceId).data.get('roles', {}).get(uid(), 'member')
+        : 'member';
+    }
+    function legacyPartnerOf(ownerId) {
+      // Pre-W1 couple link, either direction.
+      return (exists(/databases/$(database)/documents/users/$(ownerId))
+        && userDoc(ownerId).get('partnerId', null) == uid())
+        || userDoc(uid()).get('partnerId', null) == ownerId;
+    }
+    function canReadTxn(data) {
+      if (data.userId == uid()) return true;
+      if (data.get('isPrivate', false) == true) return false;
+      if ('spaceId' in data && data.spaceId != null) {
+        return exists(/databases/$(database)/documents/spaces/$(data.spaceId))
+          && isSpaceMember(data.spaceId);
+      }
+      return legacyPartnerOf(data.userId);
+    }
+
+    // ── Users ──────────────────────────────
+    match /users/{userId} {
+      allow read: if signedIn();
+      allow create: if signedIn() && uid() == userId;
+      allow update: if signedIn() && uid() == userId;
+      allow delete: if false;
+    }
+
+    // ── Transactions ───────────────────────
+    match /transactions/{txnId} {
+      allow read: if signedIn() && canReadTxn(resource.data);
+      allow create: if signedIn() && request.resource.data.userId == uid();
+      allow update: if signedIn() && resource.data.userId == uid();
+      allow delete: if signedIn() && resource.data.userId == uid();
+    }
+
+    // ── Spaces ─────────────────────────────
+    match /spaces/{spaceId} {
+      allow read: if signedIn()
+        && uid() in resource.data.memberIds;
+      allow create: if signedIn()
+        && request.resource.data.ownerId == uid()
+        && uid() in request.resource.data.memberIds;
+      // Members (not view-only) + owner may update; a new user may add
+      // themselves when redeeming an invite (existing members preserved).
+      allow update: if signedIn() && (
+        (uid() in resource.data.memberIds && spaceRole(spaceId) != 'viewer')
+        || (request.resource.data.memberIds.hasAll(resource.data.memberIds)
+            && uid() in request.resource.data.memberIds)
+      );
+      allow delete: if signedIn() && resource.data.ownerId == uid();
+    }
+
+    // ── Invites ────────────────────────────
+    match /invites/{inviteId} {
+      // Redeem flow must look the code up; codes are single-use + 7-day expiry.
+      allow read: if signedIn();
+      allow create: if signedIn() && isSpaceMember(request.resource.data.spaceId);
+      allow update: if signedIn()
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['usedBy', 'usedAt', 'joinerName']);
+      allow delete: if signedIn() && resource.data.createdBy == uid();
+    }
+
+    // ── Settlements ────────────────────────
+    match /settlements/{id} {
+      allow read: if signedIn() && isSpaceMember(resource.data.spaceId);
+      allow create: if signedIn() && isSpaceMember(request.resource.data.spaceId);
+      allow update: if signedIn() && isSpaceMember(resource.data.spaceId);
+      allow delete: if signedIn()
+        && (resource.data.createdBy == uid() || isSpaceMember(resource.data.spaceId));
+    }
+
+    // ── Wallets / Goals / Debts ────────────
+    match /wallets/{id} {
+      allow read: if signedIn() && isSpaceMember(resource.data.spaceId);
+      allow create: if signedIn() && isSpaceMember(request.resource.data.spaceId)
+        && request.resource.data.ownerId == uid();
+      allow update, delete: if signedIn()
+        && (resource.data.ownerId == uid()
+            || isSpaceOwner(resource.data.spaceId));
+    }
+    match /goals/{id} {
+      allow read: if signedIn() && isSpaceMember(resource.data.spaceId);
+      allow create: if signedIn() && isSpaceMember(request.resource.data.spaceId)
+        && request.resource.data.ownerId == uid();
+      allow update, delete: if signedIn()
+        && (resource.data.ownerId == uid()
+            || isSpaceOwner(resource.data.spaceId));
+    }
+    match /debts/{id} {
+      allow read: if signedIn() && isSpaceMember(resource.data.spaceId);
+      allow create: if signedIn() && isSpaceMember(request.resource.data.spaceId)
+        && request.resource.data.ownerId == uid();
+      allow update, delete: if signedIn()
+        && (resource.data.ownerId == uid()
+            || isSpaceOwner(resource.data.spaceId));
+    }
+
+    // ── Comments ───────────────────────────
+    match /comments/{id} {
+      allow read: if signedIn() && isSpaceMember(resource.data.spaceId);
+      allow create: if signedIn() && isSpaceMember(request.resource.data.spaceId)
+        && request.resource.data.authorId == uid();
+      allow update: if false;
+      allow delete: if signedIn() && resource.data.authorId == uid();
+    }
+
+    // ── Activity (append-only log) ─────────
+    match /activity/{id} {
+      allow read: if signedIn() && isSpaceMember(resource.data.spaceId);
+      allow create: if signedIn() && isSpaceMember(request.resource.data.spaceId)
+        && request.resource.data.actorId == uid();
+      allow update, delete: if false;
+    }
+
+    // ── Legacy collections (behaviour preserved) ──
+    match /budgets/{id} {
+      allow read, update, delete: if signedIn() && resource.data.userId == uid();
+      allow create: if signedIn() && request.resource.data.userId == uid();
+    }
+    match /recurring/{id} {
+      allow read, update, delete: if signedIn() && resource.data.userId == uid();
+      allow create: if signedIn() && request.resource.data.userId == uid();
+    }
+    match /notifications/{id} {
+      allow read: if signedIn() && resource.data.toUserId == uid();
+      allow create: if signedIn();
+      allow update, delete: if signedIn() && resource.data.toUserId == uid();
+    }
+    match /couple/{id} {
+      allow read, write: if signedIn()
+        && (uid() == id.split('_')[0] || uid() == id.split('_')[1]);
+    }
+    match /reports/{id} {
+      allow create: if signedIn() && request.resource.data.userId == uid();
+      allow read: if signedIn() && resource.data.userId == uid();
+      allow update, delete: if false;
+    }
+
+    // ── Default deny ───────────────────────
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
