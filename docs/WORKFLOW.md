@@ -13,8 +13,12 @@
 - **Recorded owner decisions (2027-01-01):** stay free for now · personal
   use, no public launch yet · Firebase **Spark** free plan only · update
   the website first · Android app later for better notifications.
-- **Status:** docs phase. No feature code until the owner says
-  "Start Phase W1" (or the equivalent of that phase).
+- **Status:** W0 ✅; W1–W4 code complete with owner phone/rules verification
+  pending. **E1 implementation candidate** (invite-first linking + join proofs);
+  local checks pass, but its shared-list-query audit and owner Firebase/two-account
+  verification are not complete. Resolve/validate that blocker before the owner
+  publishes rules once and runs the matrix; E2 has not started. No deploy, PR,
+  merge, or release is authorized by this status.
 
 ---
 
@@ -25,9 +29,9 @@
 | Static site at repo **root** (not `web/`) | `index.html`, `app.html`, `report.html`, `manifest.json`, `sw.js` at root; GitHub Pages |
 | Already a PWA (AppFlow ladder Step 0) | `manifest.json`: name/short_name, `display: standalone`, icons 72–512, shortcuts; `sw.js` service worker registered in `index.html` |
 | Vanilla JS, no build step | `js/core`, `js/features`, `js/pages`, `js/ui`, `css/` loaded by `<script>`/`<link>` order in `app.html` |
-| Backend = Firebase Spark | Auth (email + Google) + Firestore. Collections: `users`, `transactions`, `budgets`, `recurring`, `notifications`, `reports`, `couple` |
+| Backend = Firebase Spark | Auth (email + Google) + Firestore. Collections include `users`, `transactions`, `budgets`, `recurring`, `notifications`, `reports`, `couple`, `spaces`, `invites`, and join proofs |
 | Storage loaded but unused | `firebase-storage-compat.js` is included and `storageBucket` is configured, but there is **no upload code** — avatar is "Coming soon", `photoURL` only comes from Google. Fits Spark (Cloud Storage needs Blaze). |
-| Only 1 partner today | `profile.partnerId` (single), link by pasting a raw User ID in Settings; registration requires a Partner Name |
+| Spaces + optional legacy partner | User → Spaces (Solo/Couple/Family/Group); `profile.partnerId` remains for existing couples, with invite-first linking and legacy User-ID as secondary |
 | Notifications today are in-app only | Firestore `notifications` + live listeners in `js/core/store.js`; alerts are generated on app-open (budget check in `js/features/transactions.js`, due recurring in `js/features/recurring.js`) |
 
 **Conclusion:** the web→app conversion is not "build an app from scratch".
@@ -73,11 +77,11 @@ the previous one is recorded done (or explicitly held by the owner).
 
 | # | Phase (2–4 parts) | Done means | Status |
 |---|---|---|---|
-| W0 | Docs + baseline: this WORKFLOW + RULES, current-state inventory (§1), regression checklist of today's flows (login, add/edit txn, partner link, budget alert, recurring on open, export/backup) | Docs committed on the session branch; checklist written before any feature code touches working flows | 🚧 in progress |
-| W1 | **Spaces core:** mode chooser at signup (Solo/Couple/Family/Group, partner optional) · invite by link/QR/6-digit code (replaces raw User ID paste) · space switcher · migrate existing `partnerId` couples into a 2-member space without breaking them | Preview URL: a Solo user needs no partner; an existing couple still sees each other's month; invite link joins a second account; no console errors on phone viewport | 📋 planned |
-| W2 | **Split & settle:** `paidBy` + split (equal / % / exact / shares / by-income default per space) · balances + Simplify Debts (fewest payments) · Settle Up (record cash/UPI/bank) + one-tap UPI settle link · Private transaction (hidden from other members) | Preview URL: "A pays ₹4,000 dinner, split 50/50" → "B owes A ₹2,000" → settle → balance zero; a private txn is invisible to the other member but visible in owner's own analytics | 📋 planned |
-| W3 | **Money complete:** Wallets (Cash/Bank/UPI/Card, opening balance, transfer, balance = opening + txns) · Savings Goals (target amount+date, monthly contribution, joint + personal) · Bills & Subscriptions hub on top of existing Recurring (due date, who pays, remind) · Lent/Borrowed/EMI tracker | Preview URL: each of the four works end-to-end for Solo **and** Couple spaces; wallet balances reconcile with transaction sums | 📋 planned |
-| W4 | **Easy entry + polish:** CSV/UPI statement import (client-side parse, preview, duplicate check, confirm-to-save) · voice quick-add (browser speech, manual fallback) · receipt scan reading **text only** (no photo stored) · custom categories · comments/reactions + activity log · roles (owner/member/view-only) · monthly money summary | Preview URL: import preview shows matches/duplicates before any write; no photo/base64 ever reaches Firestore; quota guardrails in RULES.md §A still hold | 📋 planned |
+| W0 | Docs + baseline: this WORKFLOW + RULES, current-state inventory (§1), regression checklist of today's flows (login, add/edit txn, partner link, budget alert, recurring on open, export/backup) | Docs committed on the session branch; checklist written before any feature code touches working flows | ✅ done |
+| W1 | **Spaces core:** mode chooser at signup (Solo/Couple/Family/Group, partner optional) · invite by link/QR/6-digit code (replaces raw User ID paste) · space switcher · migrate existing `partnerId` couples into a 2-member space without breaking them | Preview URL: a Solo user needs no partner; an existing couple still sees each other's month; invite link joins a second account; no console errors on phone viewport | 🚧 code complete; owner verification pending |
+| W2 | **Split & settle:** `paidBy` + split (equal / % / exact / shares / by-income default per space) · balances + Simplify Debts (fewest payments) · Settle Up (record cash/UPI/bank) + one-tap UPI settle link · Private transaction (hidden from other members) | Preview URL: "A pays ₹4,000 dinner, split 50/50" → "B owes A ₹2,000" → settle → balance zero; a private txn is invisible to the other member but visible in owner's own analytics | 🚧 code complete; owner verification pending |
+| W3 | **Money complete:** Wallets (Cash/Bank/UPI/Card, opening balance, transfer, balance = opening + txns) · Savings Goals (target amount+date, monthly contribution, joint + personal) · Bills & Subscriptions hub on top of existing Recurring (due date, who pays, remind) · Lent/Borrowed/EMI tracker | Preview URL: each of the four works end-to-end for Solo **and** Couple spaces; wallet balances reconcile with transaction sums | 🚧 code complete; owner verification pending |
+| W4 | **Easy entry + polish:** CSV/UPI statement import (client-side parse, preview, duplicate check, confirm-to-save) · voice quick-add (browser speech, manual fallback) · receipt scan reading **text only** (no photo stored) · custom categories · comments/reactions + activity log · roles (owner/member/view-only) · monthly money summary | Preview URL: import preview shows matches/duplicates before any write; no photo/base64 ever reaches Firestore; quota guardrails in RULES.md §A still hold | 🚧 code complete; owner verification pending |
 
 ### ANDROID track — later, only for better notifications
 

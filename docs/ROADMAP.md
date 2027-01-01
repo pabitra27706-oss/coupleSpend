@@ -34,8 +34,8 @@ until the owner approves each step.
 
 | # | Step | Done means | Status |
 |---|---|---|---|
-| E0 | Deploy current `firestore.rules` in Firebase Console (owner action) + two-account baseline link attempt | Partner-doc read no longer denied; baseline behaviour recorded | 📋 planned |
-| E1 | Connecting accounts rebuilt invite-first: combined People & spaces settings · build missing `checkPendingLink()` · link/unlink sync ANY active space · joiner-read rules fix (decision D1) · honest permission errors | Two-account matrix passes: invite join, legacy ID link both directions, wrong/expired code rejected, unlink hides data both ways, old data intact | 📋 planned |
+| E0 | Deploy current `firestore.rules` in Firebase Console (owner action) + two-account baseline link attempt | Partner-doc read no longer denied; baseline behaviour recorded | 📋 planned — publish once with the validated E1 candidate per D2 |
+| E1 | Connecting accounts rebuilt invite-first: combined People & spaces settings · build missing `checkPendingLink()` · link/unlink sync ANY active space · joiner-read rules fix (decision D1) · honest permission errors | Two-account matrix passes: invite join, legacy ID link both directions, wrong/expired code rejected, unlink hides data both ways, old data intact | 🚧 implementation candidate — local checks pass; list-query audit + owner rules/two-account verification pending (`docs/phases/05-enhancement-e1.md`) |
 | E2 | Spacing & density pass: mount double-padding removed, density tiers, Settings rhythm; 48dp target audit | Owner approves before/after screenshots for Dashboard/Compare/Budget/Settings | 📋 planned |
 | E3 | Findability: Balances/Money Hub/Quick Add placement + labels (routes unchanged) | Features discoverable in ≤2 taps from their tab; no hash changes | 📋 planned |
 | E4 | Onboarding empty states ("Invite someone" CTA; wrong-account invite message) | Solo/empty states offer one clear connect action | 📋 planned |
@@ -68,4 +68,9 @@ rules gap + mount double-padding).
 W1–W4 🚧 2027-01-01 overnight session: code complete + logic tests
 green; **owner phone verification + `firestore.rules` console deploy
 still pending** (records: `docs/phases/01…04`). Next after owner
-verification: W0-D (optional) → A0 decision gate.*
+verification: W0-D (optional) → A0 decision gate. E1 🚧 2027-01-01:
+invite-first People & spaces, join proofs, pending-link completion and
+link/unlink sync implemented; local checks pass. The static audit found an
+unresolved shared-list-query proof issue, so the owner must resolve/validate
+it before publishing the updated rules once and running the two-account phone
+matrix before E2 (`docs/phases/05-enhancement-e1.md`).*

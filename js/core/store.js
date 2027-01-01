@@ -13,6 +13,7 @@ const store = (() => {
     transactions:    [],     // Current user transactions
     partnerTxns:     [],     // Partner transactions
     spaces:          [],     // My spaces (W1)
+    spacesError:     false,  // Room list could not be refreshed; keep known rooms
     activeSpace:     null,   // Active space doc or null (legacy fallback)
     activeSpaceId:   null,
     spaceMembers:    [],     // Member profiles of active space (one-shot)
@@ -89,10 +90,34 @@ const store = (() => {
     await loadProfile(firebaseUser.uid);
     mergeCustomCategories();
 
+    // E1: complete a pending legacy link before choosing a space.
+    // The couple document also carries the space shared by the link.
+    const linkResult = await checkPendingLink(firebaseUser.uid);
+
     // W1: resolve spaces (creates the legacy solo/couple space once;
     // falls back to legacy partner mode if spaces query fails, e.g.
     // firestore.rules not yet deployed for the spaces collection).
     await _ensureActiveSpace(firebaseUser.uid);
+
+    // If the other account initiated a link, prefer the space recorded
+    // on that link. This avoids leaving two new accounts in separate
+    // solo spaces after a successful legacy link.
+    if (linkResult?.spaceId) {
+      const preferred = (state.spaces || []).find(s => s.id === linkResult.spaceId);
+      if (preferred && preferred.id !== state.activeSpaceId) {
+        state.activeSpace = preferred;
+        state.activeSpaceId = preferred.id;
+        updateProfile({ activeSpaceId: preferred.id });
+        notify('spaces');
+        try {
+          await db.collection(COLLECTIONS.USERS).doc(firebaseUser.uid)
+            .update({ activeSpaceId: preferred.id });
+        } catch (e) {
+          console.warn('Persist linked space skipped:', e?.code || e?.message);
+        }
+      }
+    }
+
     await _loadMemberProfiles();
 
     // Load initial data
@@ -121,6 +146,132 @@ const store = (() => {
 
     // Start real-time listeners
     startListeners(firebaseUser.uid);
+  }
+
+  // ── E1: legacy link completion ─────────
+  // Read both directions separately. Single-field queries keep this
+  // Spark-safe (no composite index) and the rules can prove each query
+  // from userA/userB instead of relying on a document-ID string.
+  async function _readCoupleDocs(uid) {
+    const docs = [];
+    let found = false;
+    let failed = false;
+    for (const field of ['userA', 'userB']) {
+      try {
+        const snap = await db.collection(COLLECTIONS.COUPLE)
+          .where(field, '==', uid).limit(10).get();
+        found = found || !snap.empty;
+        snap.docs.forEach(doc => {
+          if (!docs.some(existing => existing.id === doc.id)) docs.push(doc);
+        });
+      } catch (err) {
+        failed = true;
+        console.warn('Couple link lookup skipped:', err?.code || err?.message);
+      }
+    }
+    return { docs, found, failed };
+  }
+
+  function _coupleId(a, b) {
+    return [a, b].sort().join('_');
+  }
+
+  // Complete the partner side of the old User-ID flow. New link writes
+  // include status/spaceId; old couple documents without status are still
+  // understood so an existing one-sided link can be repaired.
+  async function checkPendingLink(uid) {
+    const result = { changed: false, spaceId: null, found: false };
+    if (!uid || !state.profile) return result;
+
+    const lookup = await _readCoupleDocs(uid);
+    result.found = lookup.found;
+
+    for (const doc of lookup.docs) {
+      const data = doc.data();
+      const otherId = data.userA === uid ? data.userB : data.userA;
+      if (!otherId || otherId === uid) continue;
+      const status = data.status || (data.linkedBy ? 'pending' : 'linked');
+
+      if (status === 'unlinked') {
+        // An unlink is a tombstone, not a deleted audit trail. It lets the
+        // other account clear a stale partnerId on its next app open.
+        if (state.profile?.partnerId === otherId) {
+          try {
+            await db.collection(COLLECTIONS.USERS).doc(uid).update({ partnerId: null });
+            updateProfile({ partnerId: null });
+            setState('partnerProfile', null);
+            setState('partnerTxns', []);
+            result.changed = true;
+          } catch (err) {
+            console.warn('Pending unlink completion failed:', err?.code || err?.message);
+          }
+        }
+        continue;
+      }
+
+      if (status !== 'pending' && status !== 'linked') continue;
+      if (data.spaceId) result.spaceId = data.spaceId;
+
+      const currentPartner = state.profile?.partnerId;
+      if (currentPartner && currentPartner !== otherId) continue;
+      if (currentPartner === otherId) continue;
+
+      let otherSnap;
+      try {
+        otherSnap = await db.collection(COLLECTIONS.USERS).doc(otherId).get();
+      } catch (err) {
+        console.warn('Linked profile lookup skipped:', err?.code || err?.message);
+        continue;
+      }
+      if (!otherSnap.exists) continue;
+      const other = otherSnap.data();
+      // Never overwrite an existing different partner link.
+      if (other.partnerId && other.partnerId !== uid) continue;
+
+      try {
+        await db.collection(COLLECTIONS.USERS).doc(uid).update({ partnerId: otherId });
+        updateProfile({ partnerId: otherId });
+        if (data.spaceId) updateProfile({ activeSpaceId: data.spaceId });
+        result.changed = true;
+        if (status === 'pending' || !data.status) {
+          await doc.ref.update({
+            status: 'linked',
+            completedBy: uid,
+            linkedAt: firebase.firestore.FieldValue.serverTimestamp()
+          }).catch(err => console.warn('Link status update skipped:', err?.code || err?.message));
+        }
+      } catch (err) {
+        console.warn('Pending link completion failed:', err?.code || err?.message);
+      }
+    }
+
+    // Repair a pre-E1 one-sided link when no couple document exists.
+    // This is additive metadata only; no transactions or profiles are reset.
+    if (!lookup.found && !lookup.failed && state.profile?.partnerId) {
+      const otherId = state.profile.partnerId;
+      try {
+        const otherSnap = await db.collection(COLLECTIONS.USERS).doc(otherId).get();
+        if (otherSnap.exists && otherId !== uid) {
+          const other = otherSnap.data();
+          if (!other.partnerId || other.partnerId === uid) {
+            let savedSpace = null;
+            try { savedSpace = localStorage.getItem('cs_active_space'); } catch (e) {}
+            const spaceId = state.profile.activeSpaceId || savedSpace || null;
+            const [userA, userB] = [uid, otherId].sort();
+            await db.collection(COLLECTIONS.COUPLE).doc(_coupleId(uid, otherId)).set({
+              userA, userB, linkedBy: uid, status: 'pending', spaceId,
+              createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+              linkedAt: firebase.firestore.FieldValue.serverTimestamp()
+            }, { merge: true });
+            result.found = true;
+            result.spaceId = spaceId;
+          }
+        }
+      } catch (err) {
+        console.warn('Legacy link repair skipped:', err?.code || err?.message);
+      }
+    }
+    return result;
   }
 
   // ── Fallback: use current calendar month ──
@@ -198,16 +349,26 @@ const store = (() => {
     try {
       const snap = await db.collection(COLLECTIONS.SPACES)
         .where('memberIds', 'array-contains', uid).get();
+      state.spacesError = false;
       return snap.docs.map(d => ({ id: d.id, ...d.data() }));
     } catch (err) {
-      console.warn('Load spaces failed (rules not deployed?):', err?.code || err?.message);
+      // A failed read is not evidence that the user has no rooms. Keep the
+      // last known list and let the UI offer a retry instead of hiding it.
+      state.spacesError = true;
+      console.warn('Load spaces failed:', err?.code || err?.message);
       return null;
     }
   }
 
   async function _ensureActiveSpace(uid) {
     const spaces = await _loadSpaces(uid);
-    if (spaces === null) { setState('spaces', []); return; }
+    if (spaces === null) {
+      // Preserve any rooms already held locally. A later retry can reconcile
+      // the server list without making existing rooms disappear.
+      notify('spaces');
+      return;
+    }
+    state.spacesError = false;
     if (!spaces.length) {
       // One-time migration: legacy couple -> couple space, else solo space.
       try {
@@ -234,8 +395,9 @@ const store = (() => {
         notify('spaces');
         return;
       } catch (err) {
-        console.warn('Create legacy space failed (rules?):', err?.code || err?.message);
-        setState('spaces', []);
+        console.warn('Create legacy space failed:', err?.code || err?.message);
+        state.spacesError = true;
+        notify('spaces');
         return;
       }
     }
@@ -301,20 +463,98 @@ const store = (() => {
     setState('partnerTxns', all.filter(t => t.userId !== uid));
   }
 
+  // Add a newly written room to the local list immediately. The next
+  // reload can replace this with the server version without losing it.
+  function registerSpace(space) {
+    if (!space?.id) return;
+    const spaces = (state.spaces || []).filter(s => s.id !== space.id);
+    spaces.push(space);
+    setState('spaces', spaces);
+  }
+
   async function reloadSpaces() {
     const uid = state.user?.uid;
-    if (!uid) return;
+    if (!uid) {
+      state.spacesError = true;
+      notify('spaces');
+      return null;
+    }
     const spaces = await _loadSpaces(uid);
     if (spaces !== null) setState('spaces', spaces);
     const current = (state.spaces || []).find(s => s.id === state.activeSpaceId);
     if (current) { state.activeSpace = current; }
     await _loadMemberProfiles();
     notify('spaces');
+    return spaces;
   }
 
-  async function switchSpace(spaceId) {
+  // Reload after a link/join/unlink changed membership. Unlike a plain
+  // switchSpace call this also works when the space id did not change,
+  // and falls back to another space (or legacy mode) after leaving one.
+  async function refreshSpace(spaceId) {
+    const uid = state.user?.uid;
+    if (!uid) return false;
+    stopListeners();
+    // Never leave the previous shared month/listeners on screen while a
+    // membership refresh is in flight or fails. This matters after unlink.
+    setState('spaceTxns', []);
+    setState('partnerTxns', []);
+    const spaces = await reloadSpaces();
+
+    if (spaces === null) {
+      // Do not turn a failed read into an empty room list. The list remains
+      // available for retry/selection while shared data is cleared for safety.
+      state.spacesError = true;
+      state.activeSpace = null;
+      state.activeSpaceId = null;
+      setState('spaceMembers', []);
+      setState('transactions', []);
+      updateProfile({ activeSpaceId: null });
+      try { localStorage.removeItem('cs_active_space'); } catch (e) {}
+      // Only the owner's own month is retried. No partner/space listener is
+      // restarted until a subsequent refresh has verified membership.
+      await loadTransactions(uid, state.currentMonth);
+      notify('spaces');
+      return false;
+    }
+
+    let selected = (state.spaces || []).find(s => s.id === spaceId) || null;
+    if (!selected && spaces !== null) {
+      selected = (state.spaces || [])[0] || null;
+    }
+    state.activeSpace = selected;
+    state.activeSpaceId = selected?.id || null;
+    updateProfile({ activeSpaceId: state.activeSpaceId });
+    try {
+      if (state.activeSpaceId) localStorage.setItem('cs_active_space', state.activeSpaceId);
+      else localStorage.removeItem('cs_active_space');
+    } catch (e) {}
+    try {
+      await db.collection(COLLECTIONS.USERS).doc(uid)
+        .update({ activeSpaceId: state.activeSpaceId });
+    } catch (e) {
+      console.warn('Persist refreshed space skipped:', e?.code || e?.message);
+    }
+
+    await _loadMemberProfiles();
+    if (state.activeSpace) {
+      await _loadSpaceData(state.currentMonth);
+    } else {
+      await loadTransactions(uid, state.currentMonth);
+      if (state.profile?.partnerId) {
+        await loadPartnerTransactions(state.profile.partnerId, state.currentMonth);
+      }
+      setState('spaceTxns', [...state.transactions, ...state.partnerTxns]);
+    }
+    startListeners(uid);
+    notify('spaces');
+    return !!selected && selected.id === spaceId;
+  }
+
+  async function switchSpace(spaceId, options = {}) {
     const sp = (state.spaces || []).find(s => s.id === spaceId);
-    if (!sp || spaceId === state.activeSpaceId) return;
+    if (!sp) return false;
+    if (!options.force && spaceId === state.activeSpaceId) return true;
     stopListeners();
     state.activeSpace = sp; state.activeSpaceId = spaceId;
     try { localStorage.setItem('cs_active_space', spaceId); } catch (e) {}
@@ -325,6 +565,7 @@ const store = (() => {
     await _loadSpaceData(state.currentMonth);
     startListeners(state.user.uid);
     notify('spaces');
+    return true;
   }
 
   // ── Load Transactions ──────────────────
@@ -566,7 +807,10 @@ const store = (() => {
     loadBudgets,
     loadNotifications,
     switchSpace,
+    refreshSpace,
     reloadSpaces,
+    registerSpace,
+    checkPendingLink,
     reloadSpaceData: _loadSpaceData,
     belongsToActiveSpace,
     effectiveMemberIds,

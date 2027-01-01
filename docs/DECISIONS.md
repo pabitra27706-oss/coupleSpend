@@ -117,6 +117,28 @@
   separation density rhythm (Material 3, BBC). Owner decisions
   D1–D4 in the plan gate E1/E2 choices — ask once, in that batch.
 
+## 2027-01-01 — E1 owner selections and implementation notes
+
+- **D1 — join-proof joins selected:** use short-lived
+  `spaces/{spaceId}/joins/{uid}` proofs plus valid, unused, unexpired
+  invite checks for the space read/self-join and invite consumption.
+- **D2 — deploy E0+E1 once together:** after the E1 list-query blocker is
+  resolved/validated, the owner will publish the updated `firestore.rules`
+  once in Firebase Console; the agent does not deploy. A separate baseline-
+  rules publish is not required.
+- **D4 — legacy User-ID link visible but secondary:** invite code/link is
+  primary; the old form remains under **Advanced / legacy** for existing
+  couples. D3 (E2 density) was not decided and remains for E2.
+- **Agent implementation decisions (reversible):** couple documents now
+  carry `status` and `spaceId`; `unlinked` is a metadata tombstone, not a
+  transaction deletion. Link/unlink use batches and `refreshSpace()` so a
+  same-space membership change reloads data and listeners once. New invites
+  store a Timestamp plus `expiresAtMs` for compatibility with numeric expiries.
+- **E1 licence scan:** no new runtime dependency or external asset was added;
+  existing dependency rows above are unchanged. E1 remains 🚧 until the
+  shared-list-query issue is resolved/validated, the owner publishes, and
+  the two-account phone matrix passes.
+
 ## Third-party licences (everything shipped — verify rows at each phase scan)
 
 Current shipped dependencies (pinned in HTML; licence column to be

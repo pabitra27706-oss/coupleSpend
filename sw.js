@@ -3,8 +3,8 @@
 //  CoupleSpend PWA
 // ─────────────────────────────────────────
 
-const STATIC_CACHE  = 'couplespend-static-v3';
-const DYNAMIC_CACHE = 'couplespend-dynamic-v3';
+const STATIC_CACHE  = 'couplespend-static-v6';
+const DYNAMIC_CACHE = 'couplespend-dynamic-v6';
 
 // ── Files to cache ────────────────────────
 const STATIC_ASSETS = [
@@ -97,7 +97,12 @@ async function handleFetch(request) {
   const url = new URL(request.url);
 
   if (isStaticAsset(url)) {
-    return cacheFirst(request);
+    // Same-origin files must revalidate while online. Cache-first static
+    // assets can keep an installed preview on an old UI after a deploy.
+    // External CDN assets retain the cache-first/offline behavior.
+    return url.origin === self.location.origin
+      ? networkFirst(request)
+      : cacheFirst(request);
   }
 
   if (request.headers.get('Accept')?.includes('text/html')) {
@@ -125,7 +130,9 @@ async function cacheFirst(request) {
 
 async function networkFirst(request) {
   try {
-    const response = await fetch(request);
+    // Bypass the browser HTTP cache as well as the Cache Storage cache.
+    // Offline requests still fall back to the cached response below.
+    const response = await fetch(request, { cache: 'no-store' });
     if (response.ok) {
       const cache = await caches.open(DYNAMIC_CACHE);
       cache.put(request, response.clone());
@@ -208,4 +215,4 @@ self.addEventListener('message', (event) => {
   }
 });
 
-console.log('[SW] CoupleSpend Service Worker v3 loaded');
+console.log('[SW] CoupleSpend Service Worker v6 loaded');

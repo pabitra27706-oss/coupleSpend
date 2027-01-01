@@ -2,12 +2,14 @@
 
 # Enhancement plan — CoupleSpend website (2027-01-01)
 
-**Status: PLAN ONLY — awaiting owner review. No code was changed for
-this document.** The owner directed (2027-01-01): *"you don't have to
-fix anything… research, document everything and push… I will check
-then I will do in several steps so nothing will break or remain
-unsolved."* Implementation happens later, step by step (E0→E5),
-each step verified on the owner's phone before the next begins.
+**Status: E1 implementation candidate; local checks pass, but the static
+Firestore list-query audit and owner publish/two-account verification are
+pending. E2–E5 have not started.** The owner directed (2027-01-01):
+*"you don't have to fix anything… research, document everything and push…
+I will check then I will do in several steps so nothing will break or remain
+unsolved."* The plan was reviewed and D1/D2/D4 were selected for E1;
+implementation remains stepwise, with each step verified on the owner's
+phone before the next begins. See `docs/phases/05-enhancement-e1.md`.
 
 ---
 
@@ -250,6 +252,14 @@ any routes.
   or hide behind "Advanced"? Recommendation: visible-but-secondary
   for one release, then hide.
 
+**Owner selections for E1 (2027-01-01):** D1 = join-proof docs + code-checked
+joins; D2 = publish the updated rules once together with E1; D4 = legacy
+User-ID linking visible but secondary. D3 remains open for E2. The E1
+implementation and its outstanding live checks are recorded in
+`docs/phases/05-enhancement-e1.md`. That record also flags an unresolved
+shared-list-query proof issue; resolve/validate it before publishing the
+rules candidate or starting E2.
+
 ## 8. Appendix — touchpoint map (for the implementing chat)
 
 | Step | Files |
@@ -266,5 +276,7 @@ any routes.
 | E5 | new `docs/TESTING.md`, owner-run checks |
 
 *Companion records: `docs/phases/01-spaces-core.md` (what W1 built
-and its known gaps), `docs/ROADMAP.md` (E-track rows). This plan
-changes no code; git history keeps the pre-plan state at `4982930`.*
+and its known gaps), `docs/phases/05-enhancement-e1.md` (E1 implementation
+and verification status), and `docs/ROADMAP.md` (E-track rows). The plan
+itself is the diagnosis/handoff document; code changes are recorded in the
+phase record and git history.*

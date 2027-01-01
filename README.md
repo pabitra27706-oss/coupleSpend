@@ -29,6 +29,7 @@ Planning set in `docs/`:
 - [Roadmap](docs/ROADMAP.md) — numbered phases with "Done means" per phase
 - [Decisions](docs/DECISIONS.md) — anti-re-ask register (owner / agent decisions, licences, open GATEs)
 - [UI Reference](docs/UI_REFERENCE.md) — frozen design tokens, screen inventory, component checklist
+- [User guide](docs/USER_GUIDE.md) — step-by-step instructions for creating/finding rooms and adding a partner
 - [Website](docs/WEBSITE.md) — every product page specified; future dedicated site spec
 - Phase records: [`docs/phases/00-docs-baseline.md`](docs/phases/00-docs-baseline.md) (W0 ✅) — one record per phase from W1 on
 
@@ -55,9 +56,10 @@ Login Page  →  Dashboard  →  Compare  →  Analytics
 - Installable on mobile home screen
 
 ### Partner System
-- Link partner account via User ID
-- View partner transactions (read only)
-- Real-time sync between accounts
+- Invite by link / QR / 6-digit code (primary), with legacy User-ID linking
+  available under **Advanced / legacy** for existing couples
+- View partner/space transactions with member-scoped access
+- Pending-link completion and unlink synchronization between accounts
 - Partner activity notifications
 
 ### Spaces, Splits & Money Hub (W1–W4, 2027-01-01)
@@ -72,11 +74,17 @@ Login Page  →  Dashboard  →  Compare  →  Analytics
 - **Quick add** (Dashboard): CSV/UPI statement import with preview +
   duplicate skip, voice add, receipt-photo text scan (photo never
   stored), custom categories, comments/reactions, activity log
-- ⚠️ **Deploy `firestore.rules`** (repo root) in Firebase Console ▸
-  Firestore ▸ Rules for the new collections — until then the app runs
-  in legacy-couple fallback mode. See `docs/phases/01-spaces-core.md`
-- 📋 Enhancement path (linking overhaul E1, spacing E2, …):
-  `docs/ENHANCEMENT-PLAN.md` — plan-first, owner review pending
+- ⚠️ **E1 rules candidate is not publish-ready yet:** the static audit found
+  shared list queries whose per-document membership lookups are not proven
+  by the current flat queries. Resolve/validate that issue first; the owner
+  then publishes the updated `firestore.rules` once in Firebase Console.
+  Until then the app runs in legacy-couple fallback mode. See
+  `docs/phases/05-enhancement-e1.md`.
+- 🚧 **E1 linking implementation candidate:** combined People & spaces,
+  invite join proofs, pending-link repair, and link/unlink sync are present;
+  local tests pass, but live rules/query and two-account verification remain.
+  Next after a green matrix and owner approval: E2 spacing/density.
+  Full path: `docs/ENHANCEMENT-PLAN.md`
 
 ### Compare
 - Side by side monthly spending

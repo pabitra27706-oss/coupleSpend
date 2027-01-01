@@ -82,10 +82,10 @@
           class="btn btn-ghost header-action space-chip"
           id="space-chip"
           onclick="SpacesUI.openSwitcher()"
-          aria-label="Switch space"
+          aria-label="Switch room"
           style="width:auto;padding:0 10px;gap:6px;display:flex;align-items:center"
         >
-          <span id="space-chip-label" style="font-size:13px;font-weight:600;max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Space</span>
+          <span id="space-chip-label" style="font-size:13px;font-weight:600;max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Select room</span>
         </button>
 
         <!-- Notification Bell -->
@@ -600,7 +600,12 @@ auth.onAuthStateChanged(async (user) => {
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker
         .register('./sw.js')
-        .then(() => console.log('SW registered'))
+        .then(registration => {
+          // Check for a newer worker on every app load. The new worker uses
+          // network-first same-origin assets, so previews do not stay stale.
+          registration.update().catch(err => console.warn('SW update check skipped:', err));
+          console.log('SW registered');
+        })
         .catch(err => console.warn('SW error:', err));
     }
 

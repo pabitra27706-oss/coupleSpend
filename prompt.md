@@ -75,31 +75,44 @@ weak chat and treat its output as final.
   **NOT DONE (owner):** deploy `firestore.rules` in Firebase Console;
   phone-viewport verification; two-account rules test. Until rules
   deploy, app runs in legacy-couple fallback (by design).
-- **Enhancement plan 📋 (owner-directed 2027-01-01):**
-  `docs/ENHANCEMENT-PLAN.md` — diagnosis of the two-account linking
-  failure (rules not deployed; `checkPendingLink()` referenced but
-  never built; legacy-only space sync; joiner-read rules gap) and
-  oversized spacing (double-padded mounts), with stepwise path
-  E0–E5 + owner decisions D1–D4. **Plan-first: no fixes applied
-  until owner approves each step.** On the owner's earlier
-  "fix it" turn, draft fixes were reverted uncommitted — code is
-  exactly at `4982930`.
-- Next: owner reviews the plan + picks D1–D4 → E0 (deploy
-  `firestore.rules`) when owner says go → then **A0 decision gate**
-  (Android mode/package/signing/Blaze) — GATE, ask owner first.
-- Open risks / owner items: [ ] A0 Android mode + package ID + signing
-  (GATE, not yet) · [ ] Blaze/local-only notification choice (GATE) ·
-  [ ] CI/deploy workflow addition (GATE — changes publishing) ·
-  [ ] owner-used comparator screenshots for UI handoff (optional,
-  private only)
+- **Enhancement E1 🚧 implementation candidate 2027-01-01:**
+  `docs/phases/05-enhancement-e1.md` — combined People & spaces settings,
+  invite-first join with short-lived join proofs, `checkPendingLink()`,
+  atomic link/unlink + active-space sync, unlink tombstones, honest
+  permission errors, sole-room visibility/retry, and room/partner guidance
+  (`docs/USER_GUIDE.md`). Owner selections recorded: **D1 join-proof,
+  D2 publish updated rules once with E1, D4 legacy User-ID visible but
+  secondary**. Full path: `docs/ENHANCEMENT-PLAN.md`; decisions:
+  `docs/DECISIONS.md`. Local logic, render, room-flow/store, pending-link,
+  syntax, and diff checks pass. **BLOCKER:** the static rules audit found shared list queries
+  whose per-document membership lookups are not proven by the current flat
+  queries. Do not publish the candidate as final until that issue is
+  resolved/validated; then owner publishes once and runs phone-viewport W0
+  regression + two-account matrix (invite, legacy both directions,
+  wrong/expired/used code, unlink both ways, third-account denial).
+  E2–E5 have not started; no deploy/PR/merge was performed.
+- Next: owner reviews the E1 list-query blocker and approves any needed
+  query/schema adjustment → validated rules publish + E1 matrix → if green
+  and owner approves, **E2 spacing/density** → later **A0 decision gate**
+  (Android mode/package/signing/Blaze), GATE, ask first.
+- Open risks / owner items: [ ] E1 list-query resolution + rules publish +
+  two-account phone matrix (next action) · [ ] A0 Android mode + package ID + signing (GATE, not yet)
+  · [ ] Blaze/local-only notification choice (GATE) · [ ] CI/deploy workflow
+  addition (GATE — changes publishing) · [ ] owner-used comparator screenshots
+  for UI handoff (optional, private only)
 
 ## How to continue
 
 1. Read `rule.md`, `docs/ROADMAP.md`, `docs/DECISIONS.md`, `docs/WORKFLOW.md`,
    and the latest `docs/phases/` record — trust the repo, not memory.
-2. Give one command: `start W1` (or a specific bug report).
-3. Implement **W1 only**, all its parts, evidence-first, Spark rules held.
+2. Give one command: `start E1 verification` (or a specific bug report).
+   After E1 is green and approved, use `start E2` instead.
+3. Implement only the named step, evidence-first, Spark rules held. For E1
+   verification, first resolve or validate the recorded list-query blocker;
+   any schema/data migration needs explicit owner approval. Do not deploy or
+   publish without the owner's command, and record the matrix result in the
+   E1 phase record.
 4. End with: preview URL verified on phone viewport (console clean,
-   W0 regression pass) · `docs/phases/01-spaces-core.md` · roadmap row ✅ ·
-   this file updated · short report · **next-chat prompt printed in
-   chat** (fully filled) · stop at the merge gate.
+   W0 regression pass) · latest phase record · roadmap row status · this
+   file updated · short report · **next-chat prompt printed in chat**
+   (fully filled) · stop at the merge gate.

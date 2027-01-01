@@ -62,15 +62,19 @@ const SpacesUI = (() => {
     const label = document.getElementById('space-chip-label');
     if (!label) return;
     const sp = activeSpace();
-    label.textContent = sp ? (sp.name || sp.type || 'Space') : 'Personal';
+    label.textContent = sp ? (sp.name || sp.type || 'Room') : 'Select room';
   }
   function openSwitcher() {
     const spaces = store.state.spaces || [];
     const body = `
       <div class="settings-row-desc" style="margin-bottom:10px">
-        Your money is grouped into Spaces. Switch to see only that
-        space's transactions, balances and reports.
+        Your money is grouped into rooms. Switch to see only that
+        room's transactions, balances and reports.
       </div>
+      ${store.state.spacesError ? `
+        <div class="settings-row-desc room-load-error" role="alert">
+          We couldn't refresh rooms. Open Settings → Your rooms to retry.
+        </div>` : ''}
       ${spaces.length ? spaces.map(sp => `
         <button class="btn ${sp.id === store.state.activeSpaceId ? 'btn-primary' : 'btn-secondary'} btn-full"
           style="margin-bottom:8px;justify-content:space-between"
@@ -78,29 +82,90 @@ const SpacesUI = (() => {
           <span>${esc(sp.name || sp.type)}</span>
           <span class="badge">${esc(sp.type || '')} · ${(sp.memberIds || []).length} member(s)</span>
         </button>`).join('')
-        : `<p class="text-sm text-muted">No spaces yet — they are created automatically.</p>`}
+        : `<p class="text-sm text-muted">No rooms yet. Create one in Settings.</p>`}
       <button class="btn btn-ghost btn-full" onclick="Modal.close('modal-spaces'); router.navigate('settings')">
-        Manage spaces &amp; invites in Settings
+        Manage rooms &amp; invites in Settings
       </button>`;
-    Modal.create({ id: 'modal-spaces', title: 'Switch Space', body, position: 'bottom' });
+    Modal.create({ id: 'modal-spaces', title: 'Switch room', body, position: 'bottom' });
     Modal.open('modal-spaces');
+  }
+
+  function openGuide() {
+    const body = `
+      <div class="settings-row-desc guide-intro">
+        Use these steps to create a room, find it again, and add a partner.
+      </div>
+      <ol class="guide-steps">
+        <li>
+          <strong>Find your rooms</strong><br>
+          Open <strong>Settings → People &amp; spaces → Your rooms</strong>.
+          Every room appears there, including your first room. Tap a room to
+          make it active; the header also shows the active room.
+        </li>
+        <li>
+          <strong>Create a room</strong><br>
+          In <strong>Your rooms</strong>, enter a name, choose Solo, Couple,
+          Family, or Group, then tap <strong>Create room</strong>. The new room
+          becomes active immediately.
+        </li>
+        <li>
+          <strong>Add a partner</strong><br>
+          Open the room you want to share, then go to
+          <strong>People &amp; spaces → Add a partner to your room</strong>
+          and tap <strong>Generate invite code</strong>. Tap
+          <strong>Copy code + link</strong>, or share the QR, with your partner.
+        </li>
+        <li>
+          <strong>Join from the partner's account</strong><br>
+          Your partner opens <strong>Settings → People &amp; spaces → Join with
+          an invite</strong>. Opening the link tries to join automatically;
+          otherwise they enter the 6-digit code and tap <strong>Join</strong>.
+        </li>
+        <li>
+          <strong>Need another code?</strong><br>
+          Ask the room owner or a member to generate one. View-only members
+          cannot generate invites. Existing couples can also use
+          <strong>Advanced / legacy → link by User ID</strong>.
+        </li>
+      </ol>`;
+    Modal.create({ id: 'modal-user-guide', title: 'Rooms & partners: quick guide', body, position: 'bottom' });
+    Modal.open('modal-user-guide');
+  }
+
+  async function retryRooms() {
+    try {
+      const spaces = await store.reloadSpaces();
+      if (spaces === null) {
+        Toast.error('Rooms unavailable', 'Check your connection and try again');
+      } else {
+        Toast.success('Rooms refreshed', `${spaces.length} room${spaces.length === 1 ? '' : 's'} found`);
+      }
+    } catch (e) {
+      console.error('reloadRooms error:', e);
+      Toast.error('Rooms unavailable', 'Check your connection and try again');
+    }
+    if (window.settingsPage && router.getCurrent() === 'settings') settingsPage.render();
   }
 
   async function switchTo(spaceId) {
     try {
       Modal.close('modal-spaces');
-      await store.switchSpace(spaceId);
+      const switched = await store.switchSpace(spaceId);
+      if (!switched) {
+        Toast.error('Room unavailable', 'Refresh the room list and try again');
+        return;
+      }
       updateChip();
-      Toast.success('Space switched', activeSpace()?.name || '');
+      Toast.success('Room switched', activeSpace()?.name || '');
       if (router.getCurrent() === 'settings' && window.settingsPage) settingsPage.render();
     } catch (e) {
       console.error('switchSpace error:', e);
-      Toast.error('Could not switch', 'Check connection / Firestore rules');
+      Toast.error('Could not switch room', 'Check your connection and try again');
     }
   }
 
   // ── Settings section ─────────────────────
-  function settingsSection() {
+  function settingsSection(legacyPartnerHtml = '') {
     const sp = activeSpace();
     const spaces = store.state.spaces || [];
     const members = store.state.spaceMembers || [];
@@ -108,34 +173,76 @@ const SpacesUI = (() => {
     const typeLabel = { solo: 'Solo — just me', couple: 'Couple — 2 people', family: 'Family', group: 'Group / trip / flatmates' };
     return `
     <div class="settings-section" id="spaces-section">
-      <div class="settings-section-title">Spaces &amp; Members</div>
+      <div class="settings-section-title">People &amp; spaces</div>
+      <button class="btn btn-ghost btn-full guide-button" onclick="SpacesUI.openGuide()">
+        How to add a partner or find a room
+      </button>
 
       <div class="card">
         <div class="settings-row-info" style="margin-bottom:10px">
-          <div class="settings-row-label">Active space</div>
+          <div class="settings-row-label">Active room</div>
           <div class="settings-row-desc">
             ${sp ? `${esc(sp.name || '')} · ${esc(typeLabel[sp.type] || sp.type || '')} · you are <strong>${esc(role)}</strong>`
-                 : 'Legacy mode (your old partner link). Spaces will appear here once created.'}
+                 : 'No room selected. Create a room below or choose an existing room.'}
           </div>
         </div>
-        ${spaces.length > 1 ? spaces.map(s => `
-          <button class="btn ${s.id === store.state.activeSpaceId ? 'btn-primary' : 'btn-secondary'} btn-full"
-            style="margin-bottom:6px" onclick="SpacesUI.switchTo('${s.id}')">
-            ${s.id === store.state.activeSpaceId ? '● ' : ''}${esc(s.name || s.type)}
-            <span class="badge" style="margin-left:6px">${(s.memberIds || []).length} member(s)</span>
-          </button>`).join('') : ''}
+        <div class="settings-row-label room-list-title">Your rooms</div>
+        ${store.state.spacesError ? `
+          <div class="settings-row-desc room-load-error" role="alert">
+            We couldn't refresh the room list. Your saved rooms are still shown when available.
+            <button class="btn btn-sm btn-ghost" onclick="SpacesUI.retryRooms()">Try again</button>
+          </div>` : ''}
+        ${spaces.length ? `
+          <div id="room-list" class="room-list">
+            ${spaces.map(s => `
+              <button class="btn ${s.id === store.state.activeSpaceId ? 'btn-primary' : 'btn-secondary'} btn-full room-button"
+                onclick="SpacesUI.switchTo('${s.id}')" aria-pressed="${s.id === store.state.activeSpaceId}">
+                <span>${s.id === store.state.activeSpaceId ? '● ' : ''}${esc(s.name || s.type)}</span>
+                <span class="badge">${esc(typeLabel[s.type] || s.type || 'Room')} · ${(s.memberIds || []).length} member(s)</span>
+              </button>`).join('')}
+          </div>`
+          : `<div class="settings-row-desc empty-rooms">No rooms yet. Create your first room below.</div>`}
 
         <div class="input-group" style="margin-top:12px">
-          <label class="input-label" for="space-name">New space name</label>
+          <label class="input-label" for="space-name">New room name</label>
           <input class="input" id="space-name" placeholder="e.g. Goa Trip, Flat 302, Family" maxlength="40" />
         </div>
         <div class="input-group">
-          <label class="input-label" for="space-type">New space type</label>
+          <label class="input-label" for="space-type">Room type</label>
           <select class="input" id="space-type">
             ${Object.entries(typeLabel).map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}
           </select>
         </div>
-        <button class="btn btn-secondary btn-full" onclick="SpacesUI.createSpaceUI()">Create space</button>
+        <button class="btn btn-secondary btn-full" id="create-space-btn" onclick="SpacesUI.createSpaceUI()">Create room</button>
+      </div>
+
+      <div class="card" id="invite-card">
+        <div class="settings-row-label" style="margin-bottom:4px">Add a partner to your room</div>
+        <div class="settings-row-desc" style="margin-bottom:10px">
+          To get a code, tap <strong>Generate invite code</strong> below.
+          Then share that code, link, or QR with your partner. It expires in
+          7 days and works once.
+        </div>
+        ${sp
+          ? (role !== 'viewer'
+            ? `<button class="btn btn-primary btn-full" onclick="SpacesUI.createInvite()">Generate invite code</button>
+               <div class="settings-row-desc invite-help">Your partner will enter this code under <strong>Join with an invite</strong> below.</div>
+               <div id="invite-result" style="margin-top:10px"></div>`
+            : `<div class="settings-row-desc">Your role is view-only. Ask the room owner or a member to generate an invite.</div>`)
+          : `<div class="settings-row-desc">Create or select a room first. After it appears under <strong>Your rooms</strong>, select it and tap <strong>Generate invite code</strong> to get a code for your partner.</div>`}
+        <div class="input-group invite-join-group">
+          <div class="settings-row-label">Join with an invite</div>
+          <div class="settings-row-desc" id="join-code-help">
+            Ask the room owner to open <strong>Settings → People &amp; spaces →
+            Add a partner to your room → Generate invite code</strong>. Then
+            enter that code here, or open the invite link they shared.
+          </div>
+          <label class="input-label" for="join-code">Join a space with a code</label>
+          <div style="display:flex;gap:8px">
+            <input class="input" id="join-code" placeholder="Enter 6-digit code" maxlength="6" inputmode="numeric" aria-describedby="join-code-help" style="flex:1" />
+            <button class="btn btn-secondary" onclick="SpacesUI.joinByCodeUI()">Join</button>
+          </div>
+        </div>
       </div>
 
       ${sp ? `
@@ -164,25 +271,11 @@ const SpacesUI = (() => {
           </div>
           <button class="btn btn-secondary btn-full" onclick="SpacesUI.setRoleUI()">Save role</button>` : ''}
         ${role !== 'owner' ? `<button class="btn btn-ghost btn-full" style="color:var(--danger)" onclick="SpacesUI.leaveSpace()">Leave this space</button>` : ''}
-      </div>
+      </div>` : ''}
 
-      <div class="card">
-        <div class="settings-row-label" style="margin-bottom:4px">Invite to this space</div>
-        <div class="settings-row-desc" style="margin-bottom:10px">
-          Share the code/link. It expires in 7 days and works once.
-          QR shows when you generate the invite.
-        </div>
-        <button class="btn btn-primary btn-full" onclick="SpacesUI.createInvite()">Generate invite code</button>
-        <div id="invite-result" style="margin-top:10px"></div>
-        <div class="input-group" style="margin-top:14px">
-          <label class="input-label" for="join-code">Join a space with a code</label>
-          <div style="display:flex;gap:8px">
-            <input class="input" id="join-code" placeholder="Enter 6-digit code" maxlength="6" inputmode="numeric" style="flex:1" />
-            <button class="btn btn-secondary" onclick="SpacesUI.joinByCodeUI()">Join</button>
-          </div>
-        </div>
-      </div>
+      ${legacyPartnerHtml}
 
+      ${sp ? `
       <div class="card">
         <div class="settings-row-label" style="margin-bottom:4px">Your UPI ID (for settle links)</div>
         <div class="settings-row-desc" style="margin-bottom:10px">Optional. Used only to pre-fill "Settle via UPI" for others. e.g. yourname@okhdfcbank</div>
@@ -220,7 +313,7 @@ const SpacesUI = (() => {
         </div>`).join('')
         : `<div class="settings-row-desc">No activity yet. Adds, edits, settlements and joins will appear here.</div>`;
     } catch (e) {
-      mount.innerHTML = `<div class="settings-row-desc">Activity unavailable (check Firestore rules for the activity collection).</div>`;
+      mount.innerHTML = `<div class="settings-row-desc">Activity is unavailable right now. Try again later.</div>`;
     }
   }
   function tsMs(v) { try { return v?.toDate ? v.toDate().getTime() : 0; } catch (e) { return 0; } }
@@ -230,25 +323,96 @@ const SpacesUI = (() => {
   async function createSpaceUI() {
     const name = document.getElementById('space-name')?.value.trim();
     const type = document.getElementById('space-type')?.value || 'group';
-    if (isViewer()) { Toast.error('View-only', 'You cannot create spaces in this role'); return; }
+    const button = document.getElementById('create-space-btn');
+    const uid = myUid();
+    if (!uid) {
+      Toast.error('Sign in required', 'Sign in before creating a room');
+      return;
+    }
+    if (isViewer()) {
+      Toast.error('View-only', 'Ask the room owner to create a room for you');
+      return;
+    }
+    if (button) {
+      button.disabled = true;
+      button.textContent = 'Creating…';
+    }
+    const spaceName = name || ({ solo: 'Personal', couple: 'Couple Space', family: 'Family', group: 'Group' }[type] || 'Room');
+    let ref;
     try {
-      const uid = myUid();
-      const ref = await db.collection(COLLECTIONS.SPACES).add({
-        name: name || ({ solo: 'Personal', couple: 'Couple Space', family: 'Family', group: 'Group' }[type] || 'Space'),
+      ref = await db.collection(COLLECTIONS.SPACES).add({
+        name: spaceName,
         type, ownerId: uid, memberIds: [uid], roles: { [uid]: 'owner' },
         defaultSplit: { mode: 'equal', percents: {}, shares: {} },
         currency: store.state.profile?.currency || 'USD', legacy: false,
         createdAt: firebase.firestore.FieldValue.serverTimestamp(),
         updatedAt: firebase.firestore.FieldValue.serverTimestamp()
       });
-      await store.reloadSpaces();
-      Toast.success('Space created', 'Switch to it from the header chip or above');
-      if (window.settingsPage) settingsPage.render();
-      if (ref) { /* created */ }
     } catch (e) {
+      // Only a failed write belongs here. A later refresh failure must not
+      // make the user retry and accidentally create a duplicate room.
       console.error('createSpace error:', e);
-      Toast.error('Could not create space', 'Deploy firestore.rules first (see repo root), then retry');
+      Toast.error('Could not create room', 'Check your connection and try again');
+      if (button) {
+        button.disabled = false;
+        button.textContent = 'Create room';
+      }
+      return;
     }
+
+    const created = {
+      id: ref.id, name: spaceName, type, ownerId: uid,
+      memberIds: [uid], roles: { [uid]: 'owner' }, legacy: false,
+      defaultSplit: { mode: 'equal', percents: {}, shares: {} },
+      currency: store.state.profile?.currency || 'USD'
+    };
+    // Show the successful write immediately, even if the list read is slow.
+    store.registerSpace(created);
+    let listIncludesCreated = false;
+    try {
+      const spaces = await store.reloadSpaces();
+      listIncludesCreated = Array.isArray(spaces)
+        && spaces.some(space => space.id === ref.id);
+      if (!listIncludesCreated) store.registerSpace(created);
+    } catch (e) {
+      // Keep the locally registered room if the server list is unavailable.
+      console.warn('Room list refresh skipped:', e?.code || e?.message);
+      store.registerSpace(created);
+    }
+
+    let opened = false;
+    try {
+      opened = await store.switchSpace(ref.id, { force: true });
+    } catch (e) {
+      console.warn('Open created room skipped:', e?.code || e?.message);
+    }
+
+    if (opened) {
+      Toast.success(
+        'Room created',
+        listIncludesCreated
+          ? `${spaceName} is now active. Find it in Your rooms or the header space menu.`
+          : `${spaceName} is active on this device. Refresh when your connection is available to sync the room list.`
+      );
+    } else {
+      Toast.warning(
+        'Room created',
+        `${spaceName} was saved and is listed under Your rooms. Tap it to open it.`
+      );
+    }
+    if (window.settingsPage) settingsPage.render();
+    if (button) {
+      button.disabled = false;
+      button.textContent = 'Create room';
+    }
+  }
+
+  function inviteLink(code) {
+    const pathname = location.pathname || '/';
+    const directory = pathname.endsWith('/')
+      ? pathname
+      : (pathname.slice(0, pathname.lastIndexOf('/') + 1) || '/');
+    return `${location.origin}${directory}app.html?invite=${encodeURIComponent(code)}`;
   }
 
   function randomCode() {
@@ -257,24 +421,56 @@ const SpacesUI = (() => {
     return String(arr[0] % 1000000).padStart(6, '0');
   }
 
+  function timeMs(value) {
+    if (!value) return 0;
+    if (typeof value === 'number') return value;
+    if (typeof value.toMillis === 'function') return value.toMillis();
+    if (typeof value.toDate === 'function') return value.toDate().getTime();
+    return 0;
+  }
+
+  function inviteExpiryMs(data) {
+    return timeMs(data?.expiresAt) || timeMs(data?.expiresAtMs) || 0;
+  }
+
+  function isPermissionFailure(err) {
+    return err?.code === 'permission-denied'
+      || /permission.*denied|missing or insufficient permissions/i.test(err?.message || '');
+  }
+
+  function showSpacesError(err, title, fallback) {
+    if (isPermissionFailure(err)) {
+      Toast.error(title, 'You do not have permission for this action. Ask the room owner for access.');
+    } else {
+      Toast.error(title, fallback);
+    }
+  }
+
   async function createInvite() {
     const sp = activeSpace();
-    if (!sp) { Toast.error('No active space', 'Create or select a space first'); return; }
+    if (!sp) { Toast.error('No room selected', 'Create or select a room first, then tap Generate invite code'); return; }
     if (isViewer()) { Toast.error('View-only', 'Only members can invite'); return; }
     try {
       const code = randomCode();
+      const expiresMs = Date.now() + 7 * 24 * 60 * 60 * 1000;
       await db.collection(COLLECTIONS.INVITES).add({
-        code, spaceId: sp.id, createdBy: myUid(),
-        expiresAt: Date.now() + 7 * 24 * 60 * 60 * 1000,
+        code,
+        spaceId: sp.id,
+        createdBy: myUid(),
+        // Timestamp for rules; expiresAtMs keeps older numeric invites
+        // readable by the client during the transition.
+        expiresAt: firebase.firestore.Timestamp.fromMillis(expiresMs),
+        expiresAtMs: expiresMs,
         usedAt: null,
         createdAt: firebase.firestore.FieldValue.serverTimestamp()
       });
-      const link = `${location.origin}${location.pathname.replace(/app\.html$/, '')}app.html?invite=${code}`;
+      const link = inviteLink(code);
       const mount = document.getElementById('invite-result');
       if (mount) {
         mount.innerHTML = `
           <div style="text-align:center;padding:12px;border:1px dashed var(--border);border-radius:12px">
-            <div class="settings-row-desc">Invite code (7 days, single use)</div>
+            <div class="settings-row-desc">Invite ready for ${esc(sp.name || 'this room')} (7 days, single use)</div>
+            <div class="settings-row-desc">Share this code with your partner. They can enter it under Join with an invite.</div>
             <div style="font-size:32px;font-weight:800;letter-spacing:8px">${esc(code)}</div>
             <div id="invite-qr" style="display:flex;justify-content:center;margin:8px 0"></div>
             <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
@@ -283,7 +479,6 @@ const SpacesUI = (() => {
                  href="https://wa.me/?text=${encodeURIComponent(`Join my CoupleSpend space "${sp.name || ''}" — code ${code} or open: ${link}`)}">WhatsApp</a>
             </div>
           </div>`;
-        // QR (optional enhancement; library failure never blocks the code)
         try {
           if (window.qrcode) {
             const qr = window.qrcode(0, 'M');
@@ -293,11 +488,11 @@ const SpacesUI = (() => {
           }
         } catch (e) { console.warn('QR skipped:', e?.message); }
       }
-      Toast.success('Invite ready', `Code ${code}`);
+      Toast.success('Invite ready', `Code ${code} — share it with your partner`);
       logActivity('created an invite', {});
     } catch (e) {
       console.error('createInvite error:', e);
-      Toast.error('Could not create invite', 'Deploy firestore.rules first, then retry');
+      showSpacesError(e, 'Could not create invite', 'Check your connection and try again');
     }
   }
 
@@ -310,48 +505,106 @@ const SpacesUI = (() => {
 
   async function joinByCode(code, opts = {}) {
     code = String(code || '').trim();
-    if (!/^\d{6}$/.test(code)) { if (!opts.silent) Toast.error('Invalid code', 'Enter the 6-digit code'); return false; }
+    const fail = (title, message) => {
+      if (!opts.silent) Toast.error(title, message);
+      return false;
+    };
+    if (!/^\d{6}$/.test(code)) return fail('Invalid code', 'Enter the 6-digit code');
+
     try {
       const snap = await db.collection(COLLECTIONS.INVITES).where('code', '==', code).limit(1).get();
-      if (snap.empty) { if (!opts.silent) Toast.error('Not found', 'That code does not exist'); return false; }
+      if (snap.empty) return fail('Not found', 'That code does not exist');
       const inv = snap.docs[0];
       const data = inv.data();
-      if (data.usedAt) { if (!opts.silent) Toast.error('Already used', 'This invite was already used'); return false; }
-      if (data.expiresAt && Date.now() > data.expiresAt) { if (!opts.silent) Toast.error('Expired', 'Ask for a new invite code'); return false; }
+      if (data.usedAt) return fail('Already used', 'This invite was already used');
+      const expiresMs = inviteExpiryMs(data);
+      if (!expiresMs) return fail('Invalid invite', 'This invite has no valid expiry');
+      if (Date.now() > expiresMs) return fail('Expired', 'Ask for a new invite code');
+
       const uid = myUid();
+      if (!uid) return fail('Sign in required', 'Sign in before joining a space');
       const spaceRef = db.collection(COLLECTIONS.SPACES).doc(data.spaceId);
+      const proofRef = spaceRef.collection('joins').doc(uid);
+
+      // D1: the proof is short-lived and rules check the invite before
+      // allowing the space read or the self-join write. No data collection
+      // is opened to non-members.
+      const proofExpiry = Math.min(expiresMs, Date.now() + 15 * 60 * 1000);
+      await proofRef.set({
+        uid,
+        spaceId: data.spaceId,
+        inviteId: inv.id,
+        code,
+        expiresAt: firebase.firestore.Timestamp.fromMillis(proofExpiry),
+        createdAt: firebase.firestore.FieldValue.serverTimestamp()
+      }, { merge: true });
+
       const spaceDoc = await spaceRef.get();
-      if (!spaceDoc.exists) { if (!opts.silent) Toast.error('Space gone', 'This space no longer exists'); return false; }
+      if (!spaceDoc.exists) return fail('Space gone', 'This space no longer exists');
       const space = spaceDoc.data();
+
       if ((space.memberIds || []).includes(uid)) {
+        store.registerSpace({ ...space, id: data.spaceId });
+        await proofRef.delete().catch(() => {});
+        try { await store.refreshSpace(data.spaceId); } catch (e) {
+          console.warn('Already-member refresh skipped:', e?.code || e?.message);
+        }
         if (!opts.silent) Toast.info('Already a member', space.name || '');
-        await store.reloadSpaces(); await store.switchSpace(data.spaceId);
         return true;
       }
-      const update = {
+
+      const spaceUpdate = {
         memberIds: firebase.firestore.FieldValue.arrayUnion(uid),
         updatedAt: firebase.firestore.FieldValue.serverTimestamp()
       };
-      update[`roles.${uid}`] = 'member';
-      await spaceRef.update(update);
-      await inv.reference.update({ usedAt: firebase.firestore.FieldValue.serverTimestamp(), usedBy: uid });
+      spaceUpdate[`roles.${uid}`] = 'member';
+      if (space.type === 'solo') spaceUpdate.type = 'couple';
+
+      // Membership and invite consumption commit together. If either rules
+      // check fails, neither half of the join is left behind.
+      const batch = db.batch();
+      batch.update(spaceRef, spaceUpdate);
+      batch.update(inv.reference, {
+        usedAt: firebase.firestore.FieldValue.serverTimestamp(),
+        usedBy: uid
+      });
+      await batch.commit();
+      const joinedSpace = {
+        ...space,
+        id: data.spaceId,
+        memberIds: [...new Set([...(space.memberIds || []), uid])],
+        roles: { ...(space.roles || {}), [uid]: 'member' },
+        type: space.type === 'solo' ? 'couple' : space.type
+      };
+      // The membership write succeeded; keep the room available even if the
+      // subsequent list refresh cannot complete.
+      store.registerSpace(joinedSpace);
+      await proofRef.delete().catch(() => {});
+
       try {
         await db.collection(COLLECTIONS.NOTIFICATIONS).add({
-          toUserId: space.ownerId, fromUserId: uid, type: 'space_joined',
+          toUserId: space.ownerId,
+          fromUserId: uid,
+          type: 'space_joined',
           title: 'New space member',
           message: `${store.state.profile?.name || 'Someone'} joined "${space.name || 'a space'}"`,
-          isRead: false, data: { spaceId: data.spaceId },
+          isRead: false,
+          data: { spaceId: data.spaceId },
           createdAt: firebase.firestore.FieldValue.serverTimestamp()
         });
       } catch (e) { /* non-fatal */ }
-      await store.reloadSpaces();
-      await store.switchSpace(data.spaceId);
-      Toast.success('Joined!', `Welcome to "${space.name || 'the space'}"`);
+
+      try { await store.refreshSpace(data.spaceId); } catch (e) {
+        console.warn('Post-join refresh skipped:', e?.code || e?.message);
+      }
+      if (!opts.silent) Toast.success('Joined!', `Welcome to "${space.name || 'the space'}"`);
       logActivity('joined the space', {});
       return true;
     } catch (e) {
       console.error('joinByCode error:', e);
-      if (!opts.silent) Toast.error('Could not join', 'Check the code, connection, and Firestore rules');
+      if (!opts.silent) {
+        showSpacesError(e, 'Could not join', 'Check the code, connection, and try again');
+      }
       return false;
     }
   }
@@ -376,7 +629,7 @@ const SpacesUI = (() => {
       if (window.settingsPage) settingsPage.render();
     } catch (e) {
       console.error('setRole error:', e);
-      Toast.error('Could not save role', 'Check Firestore rules');
+      Toast.error('Could not save role', 'Check your connection and try again');
     }
   }
 
@@ -402,7 +655,7 @@ const SpacesUI = (() => {
       if (window.settingsPage) settingsPage.render();
     } catch (e) {
       console.error('leaveSpace error:', e);
-      Toast.error('Could not leave', 'Check Firestore rules');
+      Toast.error('Could not leave room', 'Check your connection and try again');
     }
   }
 
@@ -417,7 +670,7 @@ const SpacesUI = (() => {
       store.updateProfile({ upiId: v });
       Toast.success('Saved', v ? 'UPI ID saved for settle links' : 'UPI ID cleared');
     } catch (e) {
-      Toast.error('Could not save', 'Check connection / Firestore rules');
+      Toast.error('Could not save', 'Check your connection and try again');
     }
   }
 
@@ -428,14 +681,19 @@ const SpacesUI = (() => {
     const params = new URLSearchParams(location.search);
     const code = params.get('invite');
     if (code && /^\d{6}$/.test(code)) {
-      setTimeout(() => joinByCode(code, { silent: false }), 1200);
+      setTimeout(async () => {
+        const joined = await joinByCode(code, { silent: false });
+        if (joined && window.settingsPage && router.getCurrent() === 'settings') {
+          settingsPage.render();
+        }
+      }, 1200);
     }
   }
 
   return {
-    init, updateChip, openSwitcher, switchTo,
+    init, updateChip, openSwitcher, openGuide, switchTo, retryRooms,
     settingsSection, afterSettingsRender, loadActivity,
-    createSpaceUI, createInvite, copyInvite, joinByCode, joinByCodeUI,
+    createSpaceUI, createInvite, inviteLink, copyInvite, joinByCode, joinByCodeUI,
     setRoleUI, leaveSpace, saveUpi, logActivity,
     myRole, isViewer, memberName, others, memberExp
   };

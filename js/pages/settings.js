@@ -15,10 +15,8 @@ const settingsPage = (() => {
     const content = document.getElementById('settings-content');
     if (!content) return;
 
-    const profile    = store.state.profile;
-    const partner    = store.state.partnerProfile;
-    const hasPartner = !!partner;
-    const theme      = ThemeManager.getCurrent();
+    const profile = store.state.profile;
+    const theme   = ThemeManager.getCurrent();
 
     content.innerHTML = `
 
@@ -57,121 +55,10 @@ const settingsPage = (() => {
         </div>
       </div>
 
-      <!-- Spaces (W1+) -->
-      ${window.SpacesUI ? SpacesUI.settingsSection() : ''}
-
-      <!-- Partner Section -->
-      <div class="settings-section">
-        <div class="settings-section-title">Partner</div>
-
-        ${hasPartner ? `
-          <!-- Partner Linked -->
-          <div class="card">
-            <div class="settings-partner-card">
-              <div class="avatar avatar-md" style="
-                border-color: var(--her-color);
-                color: var(--her-color);
-                background: rgba(var(--her-rgb), 0.1)
-              ">
-                ${Icons.user}
-              </div>
-              <div class="settings-partner-info">
-                <div class="settings-partner-name">
-                  ${partner.name || 'Partner'}
-                </div>
-                <div class="settings-partner-email">
-                  ${partner.email || ''}
-                </div>
-                <span class="badge badge-success">Linked</span>
-              </div>
-              <button
-                class="btn btn-sm btn-ghost"
-                onclick="settingsPage.unlinkPartner()"
-                style="color: var(--danger)"
-              >
-                Unlink
-              </button>
-            </div>
-          </div>
-        ` : `
-          <!-- Link Partner -->
-          <div class="card">
-            <div class="settings-link-partner">
-              <div class="settings-link-icon">
-                ${Icons.link}
-              </div>
-              <div class="settings-link-info">
-                <div class="settings-link-title">
-                  Link Partner Account
-                </div>
-                <div class="settings-link-desc">
-                  Share your User ID with your partner,
-                  or enter theirs below to link accounts
-                </div>
-              </div>
-            </div>
-
-            <div class="settings-your-id">
-              <span class="settings-id-label">Your User ID</span>
-              <div class="settings-id-value">
-                <code id="user-id-display"
-                  style="font-size:11px;word-break:break-all">
-                  ${store.state.user?.uid || '—'}
-                </code>
-                <button
-                  class="btn btn-sm btn-ghost"
-                  onclick="settingsPage.copyUserId()"
-                >
-                  ${Icons.copy}
-                  Copy
-                </button>
-              </div>
-            </div>
-
-            <div class="input-group mt-4">
-              <label class="input-label" for="partner-id-input">
-                Partner's User ID
-              </label>
-              <div class="flex gap-2">
-                <input
-                  type="text"
-                  class="input flex-1"
-                  id="partner-id-input"
-                  placeholder="Paste partner ID here"
-                />
-                <button
-                  class="btn btn-primary"
-                  id="link-partner-btn"
-                  onclick="settingsPage.linkPartner()"
-                >
-                  Link
-                </button>
-              </div>
-            </div>
-          </div>
-        `}
-
-        <!-- Partner display name -->
-        <div class="card">
-          <div class="settings-row">
-            <div class="settings-row-info">
-              <div class="settings-row-label">
-                Partner Display Name
-              </div>
-              <div class="settings-row-desc">
-                Name shown for your partner in the app
-              </div>
-            </div>
-            <input
-              type="text"
-              class="input"
-              style="max-width: 140px"
-              value="${profile?.partnerName || 'Partner'}"
-              onchange="settingsPage.savePartnerName(this.value)"
-            />
-          </div>
-        </div>
-      </div>
+      <!-- People & spaces: invite-first, legacy User-ID link secondary -->
+      ${window.SpacesUI
+        ? SpacesUI.settingsSection(legacyPartnerCards())
+        : legacyPartnerSection()}
 
       <!-- Appearance Section -->
       <div class="settings-section">
@@ -373,6 +260,107 @@ const settingsPage = (() => {
     if (window.SpacesUI) SpacesUI.afterSettingsRender();
   }
 
+  // ── Legacy partner cards (E1) ─────────────
+  // Kept in this module so the existing link/unlink actions remain the
+  // single implementation. SpacesUI places these cards inside the same
+  // People & spaces section as the invite UI.
+  function legacyPartnerCards() {
+    const profile = store.state.profile;
+    const partner = store.state.partnerProfile;
+    const hasPartner = !!partner;
+    return `
+      ${hasPartner ? `
+        <div class="card">
+          <div class="settings-partner-card">
+            <div class="avatar avatar-md" style="
+              border-color: var(--her-color);
+              color: var(--her-color);
+              background: rgba(var(--her-rgb), 0.1)
+            ">
+              ${Icons.user}
+            </div>
+            <div class="settings-partner-info">
+              <div class="settings-partner-name">${partner.name || 'Partner'}</div>
+              <div class="settings-partner-email">${partner.email || ''}</div>
+              <span class="badge badge-success">Linked</span>
+            </div>
+            <button
+              class="btn btn-sm btn-ghost"
+              onclick="settingsPage.unlinkPartner()"
+              style="color: var(--danger)"
+            >Unlink</button>
+          </div>
+        </div>
+      ` : `
+        <details class="card legacy-partner-details">
+          <summary class="settings-link-partner">
+            <div class="settings-link-icon">${Icons.link}</div>
+            <div class="settings-link-info">
+              <div class="settings-link-title">Advanced / legacy — link by User ID</div>
+              <div class="settings-link-desc">
+                For new connections, use <strong>Add a partner to your room →
+                Generate invite code</strong> above. This option keeps existing
+                couples working.
+              </div>
+            </div>
+          </summary>
+
+          <div class="settings-your-id">
+            <span class="settings-id-label">Your User ID</span>
+            <div class="settings-id-value">
+              <code id="user-id-display" style="font-size:11px;word-break:break-all">
+                ${store.state.user?.uid || '—'}
+              </code>
+              <button class="btn btn-sm btn-ghost" onclick="settingsPage.copyUserId()">
+                ${Icons.copy} Copy
+              </button>
+            </div>
+          </div>
+
+          <div class="input-group mt-4">
+            <label class="input-label" for="partner-id-input">Partner's User ID</label>
+            <div class="flex gap-2">
+              <input
+                type="text"
+                class="input flex-1"
+                id="partner-id-input"
+                placeholder="Paste partner ID here"
+              />
+              <button
+                class="btn btn-primary"
+                id="link-partner-btn"
+                onclick="settingsPage.linkPartner()"
+              >Link</button>
+            </div>
+          </div>
+        </details>
+      `}
+
+      <div class="card">
+        <div class="settings-row">
+          <div class="settings-row-info">
+            <div class="settings-row-label">Partner display name</div>
+            <div class="settings-row-desc">Name shown for your partner in the app</div>
+          </div>
+          <input
+            type="text"
+            class="input"
+            style="max-width: 140px"
+            value="${profile?.partnerName || 'Partner'}"
+            onchange="settingsPage.savePartnerName(this.value)"
+          />
+        </div>
+      </div>`;
+  }
+
+  function legacyPartnerSection() {
+    return `
+      <div class="settings-section" id="legacy-partner-section">
+        <div class="settings-section-title">Partner</div>
+        ${legacyPartnerCards()}
+      </div>`;
+  }
+
   // ── Build color options ────────────────────
   function buildColorOptions(type, current) {
     const YOU_COLORS = [
@@ -540,278 +528,234 @@ const settingsPage = (() => {
     Toast.success('Copied!', 'Your User ID has been copied');
   }
 
-  // ── Link partner ───────────────────────────
-  // FIX: The core problem was that Firestore
-  // security rules block writing to another
-  // user's doc (auth.uid != partnerId).
-  // Solution: We write ONLY to our own doc.
-  // The partner's doc update is done via a
-  // special "linkRequests" approach — we
-  // store our uid in our own doc as
-  // pendingLinkTo, then when partner opens
-  // the app, store.init() detects and
-  // completes the link on their side.
-  // But for simplicity and since both users
-  // are authenticated, we use a Firestore
-  // intermediate "couple" document that
-  // both users can write to, then each
-  // user reads from it and updates their
-  // own doc. This respects security rules.
-  async function linkPartner() {
-    const input     = document.getElementById('partner-id-input');
-    const btn       = document.getElementById('link-partner-btn');
-    const partnerId = input?.value.trim();
+  // ── E1 link/error helpers ────────────────
+  function resetLinkButton(btn) {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = 'Link';
+    }
+  }
 
+  function isRulesError(err) {
+    return err?.code === 'permission-denied'
+      || /permission.*denied|missing or insufficient permissions/i.test(err?.message || '');
+  }
+
+  function settingsErrorText(err, fallback) {
+    return isRulesError(err)
+      ? 'You do not have permission for this action. Ask the room owner for access.'
+      : fallback;
+  }
+
+  function coupleIdFor(a, b) {
+    return [a, b].sort().join('_');
+  }
+
+  // ── Link partner (legacy User-ID path, E1) ──
+  // The invite code/link is the primary UI. This path remains for existing
+  // couples, but now records a pending link and syncs the active space in
+  // one batch instead of attempting a forbidden write to the partner doc.
+  async function linkPartner() {
+    const input = document.getElementById('partner-id-input');
+    const btn = document.getElementById('link-partner-btn');
+    const partnerId = input?.value.trim();
+    const myUid = store.state.user?.uid;
+
+    if (!myUid) {
+      Toast.error('Error', 'You are not signed in');
+      return;
+    }
     if (!partnerId) {
       Toast.error('Empty', 'Please enter your partner\'s User ID');
       return;
     }
-
-    const myUid = store.state.user?.uid;
-
     if (partnerId === myUid) {
       Toast.error('Invalid', 'You cannot link to yourself');
       return;
     }
+    if (store.state.profile?.partnerId && store.state.profile.partnerId !== partnerId) {
+      Toast.error('Already linked', 'Unlink your current partner before linking another account');
+      return;
+    }
 
-    // Disable button during operation
     if (btn) {
-      btn.disabled    = true;
+      btn.disabled = true;
       btn.textContent = 'Linking...';
     }
 
     try {
-      // ── Step 1: Verify partner doc exists ──
-      const partnerSnap = await db
-        .collection(COLLECTIONS.USERS)
-        .doc(partnerId)
-        .get();
-
+      const partnerSnap = await db.collection(COLLECTIONS.USERS).doc(partnerId).get();
       if (!partnerSnap.exists) {
-        Toast.error(
-          'Not found',
-          'No account found with that User ID. '
-          + 'Make sure your partner has registered first.'
-        );
-        if (btn) {
-          btn.disabled    = false;
-          btn.textContent = 'Link';
-        }
+        Toast.error('Not found', 'No account found with that User ID. Make sure your partner has registered first.');
+        resetLinkButton(btn);
         return;
       }
-
       const partnerData = partnerSnap.data();
-
-      // ── Step 2: Check partner not already
-      //    linked to someone else ────────────
-      if (partnerData.partnerId
-          && partnerData.partnerId !== myUid) {
-        Toast.error(
-          'Already linked',
-          `${partnerData.name || 'This account'} is already `
-          + 'linked to another account'
-        );
-        if (btn) {
-          btn.disabled    = false;
-          btn.textContent = 'Link';
-        }
+      if (partnerData.partnerId && partnerData.partnerId !== myUid) {
+        Toast.error('Already linked', `${partnerData.name || 'This account'} is already linked to another account`);
+        resetLinkButton(btn);
+        return;
+      }
+      if (partnerData.partnerId === myUid && store.state.profile?.partnerId === partnerId) {
+        Toast.info('Already linked', 'Your accounts are already connected');
+        resetLinkButton(btn);
         return;
       }
 
-      // ── Step 3: Update MY own doc ──────────
-      // Security rules ALLOW this because
-      // auth.uid == myUid
-      await db
-        .collection(COLLECTIONS.USERS)
-        .doc(myUid)
-        .update({ partnerId });
-
-      // ── Step 4: Update PARTNER doc ─────────
-      // Security rules BLOCK direct write
-      // to another user's doc.
-      // FIX: Use a shared "couple" link doc
-      // that both users can write to.
-      // Store the link request so partner's
-      // app auto-completes it on next load.
-      const coupleId = [myUid, partnerId].sort().join('_');
-
-      await db
-        .collection(COLLECTIONS.COUPLE)
-        .doc(coupleId)
-        .set({
-          userA:     myUid,
-          userB:     partnerId,
-          linkedAt:  firebase.firestore.FieldValue.serverTimestamp(),
-          linkedBy:  myUid
-        }, { merge: true });
-
-      // Also try to write partner doc directly
-      // This succeeds if security rules permit
-      // or if partner is also logged in.
-      // We wrap in try/catch so it doesn't
-      // block the flow if rules deny it.
-      try {
-        await db
-          .collection(COLLECTIONS.USERS)
-          .doc(partnerId)
-          .update({ partnerId: myUid });
-      } catch (ruleErr) {
-        // Expected if security rules block it
-        // Partner's app will self-heal via
-        // checkPendingLink() on next load
-        console.info(
-          'Direct partner doc update blocked by rules '
-          + '(expected) — couple doc created as fallback',
-          ruleErr.code
-        );
+      const space = store.state.activeSpace;
+      if (!space) {
+        Toast.error('No room selected', 'Create or select a room first, then try the legacy link again');
+        resetLinkButton(btn);
+        return;
+      }
+      if (window.SpacesUI?.isViewer?.()) {
+        Toast.error('View-only', 'Ask the room owner or a member to create the connection');
+        resetLinkButton(btn);
+        return;
       }
 
-      // ── Step 5: Send notification ──────────
-      // toUserId is the partner — allowed
-      // because notifications rules allow
-      // create if auth != null
+      const [userA, userB] = [myUid, partnerId].sort();
+      const coupleRef = db.collection(COLLECTIONS.COUPLE).doc(coupleIdFor(myUid, partnerId));
+      const spaceRef = db.collection(COLLECTIONS.SPACES).doc(space.id);
+      const spaceUpdate = {
+        memberIds: firebase.firestore.FieldValue.arrayUnion(partnerId),
+        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+      };
+      spaceUpdate[`roles.${partnerId}`] = 'member';
+      if (space.type === 'solo') spaceUpdate.type = 'couple';
+
+      // All three writes succeed or none do. In particular, the partner's
+      // user document is never written by this account.
+      const batch = db.batch();
+      batch.update(db.collection(COLLECTIONS.USERS).doc(myUid), { partnerId });
+      batch.set(coupleRef, {
+        userA,
+        userB,
+        linkedBy: myUid,
+        status: 'pending',
+        spaceId: space.id,
+        createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+        linkedAt: firebase.firestore.FieldValue.serverTimestamp()
+      }, { merge: true });
+      batch.update(spaceRef, spaceUpdate);
+      await batch.commit();
+
+      // Notification is best-effort and never undoes a committed link.
       try {
         await db.collection(COLLECTIONS.NOTIFICATIONS).add({
-          toUserId:   partnerId,
+          toUserId: partnerId,
           fromUserId: myUid,
-          type:       'partner_linked',
-          title:      'Partner Linked! 🎉',
-          message:    `${store.state.profile?.name || 'Someone'} `
-                    + 'linked their account to yours. '
-                    + 'Open settings to confirm.',
-          isRead:     false,
-          data:       { fromUid: myUid },
-          createdAt:  firebase.firestore.FieldValue.serverTimestamp()
+          type: 'partner_linked',
+          title: 'Partner link requested',
+          message: `${store.state.profile?.name || 'Someone'} wants to connect. Open CoupleSpend to complete the link.`,
+          isRead: false,
+          data: { fromUid: myUid, spaceId: space.id },
+          createdAt: firebase.firestore.FieldValue.serverTimestamp()
         });
       } catch (notifErr) {
-        // Non-fatal
-        console.warn('Notification send failed:', notifErr);
+        console.warn('Notification send failed:', notifErr?.code || notifErr?.message);
       }
 
-      // ── Step 5b (W1): also add partner to the legacy space ──
-      const _sp = store.state.activeSpace;
-      if (_sp?.legacy && db && COLLECTIONS.SPACES) {
-        try {
-          await db.collection(COLLECTIONS.SPACES).doc(_sp.id).update({
-            memberIds: firebase.firestore.FieldValue.arrayUnion(partnerId),
-            [`roles.${partnerId}`]: 'member',
-            type: 'couple'
-          });
-          await store.reloadSpaces();
-        } catch (spErr) {
-          console.warn('Space member add skipped (rules?):', spErr?.code || spErr?.message);
-        }
+      store.updateProfile({ partnerId, activeSpaceId: space.id });
+      try {
+        await store.refreshSpace(space.id);
+        await store.loadPartnerProfile(partnerId);
+      } catch (refreshErr) {
+        console.warn('Post-link refresh skipped:', refreshErr?.code || refreshErr?.message);
       }
-      if (window.SpacesUI) SpacesUI.logActivity('linked a partner', {});
-
-      // ── Step 6: Update local store ─────────
-      store.updateProfile({ partnerId });
-      await store.loadPartnerProfile(partnerId);
-      await store.loadPartnerTransactions(
-        partnerId,
-        store.state.currentMonth
-      );
+      if (window.SpacesUI) SpacesUI.logActivity('linked a partner', { spaceId: space.id });
 
       Toast.success(
-        'Linked! 🎉',
-        `Connected with ${partnerData.name || 'your partner'}. `
-        + 'They will be notified.'
+        'Link started',
+        `Connected with ${partnerData.name || 'your partner'}. They will complete it on their next app open.`
       );
-
       render();
-
     } catch (err) {
       console.error('Link partner error:', err);
-      Toast.error(
-        'Failed',
+      Toast.error('Could not link', settingsErrorText(
+        err,
         'Could not link partner. Check your connection and try again.'
-      );
-      if (btn) {
-        btn.disabled    = false;
-        btn.textContent = 'Link';
-      }
+      ));
+      resetLinkButton(btn);
     }
   }
 
-  // ── Unlink partner ────────────────────────
+  // ── Unlink partner (E1) ──────────────────
   async function unlinkPartner() {
+    const myUid = store.state.user?.uid;
+    const partnerId = store.state.profile?.partnerId || store.state.partnerProfile?.id;
+    if (!myUid || !partnerId) {
+      Toast.error('Not linked', 'There is no partner link to remove');
+      return;
+    }
+
     const confirmed = await Modal.confirm({
-      title:   'Unlink Partner',
-      message: 'Are you sure? You will no longer see '
-             + 'each other\'s transactions.',
-      okText:  'Unlink',
+      title: 'Unlink Partner',
+      message: 'Disconnect your accounts and remove shared-space access? '
+             + 'Your existing transactions are not deleted.',
+      okText: 'Unlink',
       okClass: 'btn-danger'
     });
-
     if (!confirmed) return;
 
+    const space = store.state.activeSpace;
+    const [userA, userB] = [myUid, partnerId].sort();
+    const coupleRef = db.collection(COLLECTIONS.COUPLE).doc(coupleIdFor(myUid, partnerId));
+
     try {
-      const myUid     = store.state.user?.uid;
-      const partnerId = store.state.profile?.partnerId;
+      const batch = db.batch();
+      batch.update(db.collection(COLLECTIONS.USERS).doc(myUid), { partnerId: null });
+      // Keep a tombstone so the other account can clear its stale partnerId
+      // on next open. Rules use this status to hide the pair's shared data.
+      batch.set(coupleRef, {
+        userA,
+        userB,
+        linkedBy: myUid,
+        status: 'unlinked',
+        unlinkedBy: myUid,
+        spaceId: space?.id || store.state.profile?.activeSpaceId || null,
+        unlinkedAt: firebase.firestore.FieldValue.serverTimestamp()
+      }, { merge: true });
 
-      // Update my own doc — always allowed
-      await db
-        .collection(COLLECTIONS.USERS)
-        .doc(myUid)
-        .update({ partnerId: null });
-
-      // Try to update partner's doc
-      // May be blocked by rules — that's ok,
-      // they will see unlinked on their end
-      // when they next open the app via
-      // checkPendingLink()
-      if (partnerId) {
-        try {
-          await db
-            .collection(COLLECTIONS.USERS)
-            .doc(partnerId)
-            .update({ partnerId: null });
-        } catch (ruleErr) {
-          console.info(
-            'Could not update partner doc on unlink '
-            + '(rules) — they will self-heal on next load'
-          );
-        }
-
-        // Clean up couple doc
-        const coupleId = [myUid, partnerId].sort().join('_');
-        try {
-          await db
-            .collection(COLLECTIONS.COUPLE)
-            .doc(coupleId)
-            .delete();
-        } catch (e) {
-          // Non-fatal
-        }
+      if (space) {
+        // The owner removes the partner; a non-owner leaving the link removes
+        // themselves instead of removing the space owner from membership.
+        const removeId = space.ownerId === myUid ? partnerId : myUid;
+        const spaceUpdate = {
+          memberIds: firebase.firestore.FieldValue.arrayRemove(removeId),
+          updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+        };
+        spaceUpdate[`roles.${removeId}`] = firebase.firestore.FieldValue.delete();
+        const remainingMembers = (space.memberIds || []).filter(id => id !== removeId).length;
+        if (remainingMembers === 1 && space.type === 'couple') spaceUpdate.type = 'solo';
+        batch.update(db.collection(COLLECTIONS.SPACES).doc(space.id), spaceUpdate);
       }
-
-      // W1: remove partner from the legacy space too, so their
-      // transactions stop loading here (old docs stay untouched).
-      const _sp2 = store.state.activeSpace;
-      if (_sp2?.legacy && partnerId && db && COLLECTIONS.SPACES) {
-        try {
-          await db.collection(COLLECTIONS.SPACES).doc(_sp2.id).update({
-            memberIds: firebase.firestore.FieldValue.arrayRemove(partnerId),
-            [`roles.${partnerId}`]: firebase.firestore.FieldValue.delete()
-          });
-        } catch (spErr) {
-          console.warn('Space member remove skipped (rules?):', spErr?.code || spErr?.message);
-        }
-      }
-      if (window.SpacesUI) SpacesUI.logActivity('unlinked a partner', {});
-
-      // Clear store
-      store.updateProfile({ partnerId: null });
-      store.setState('partnerProfile', null);
-      store.setState('partnerTxns',    []);
-
-      Toast.success('Unlinked', 'Partner account disconnected');
-      render();
-
+      await batch.commit();
     } catch (err) {
       console.error('Unlink error:', err);
-      Toast.error('Failed', 'Could not unlink partner');
+      Toast.error('Could not unlink', settingsErrorText(
+        err,
+        'Could not unlink partner. Check your connection and try again.'
+      ));
+      return;
     }
+
+    store.updateProfile({ partnerId: null });
+    store.setState('partnerProfile', null);
+    store.setState('partnerTxns', []);
+    if (space) {
+      try { await store.refreshSpace(space.id); } catch (refreshErr) {
+        console.warn('Post-unlink refresh skipped:', refreshErr?.code || refreshErr?.message);
+      }
+    }
+    // A refreshed space can repopulate member profiles; the legacy partner
+    // relationship is deliberately empty after this action.
+    store.setState('partnerProfile', null);
+    store.setState('partnerTxns', []);
+    if (window.SpacesUI) SpacesUI.logActivity('unlinked a partner', { spaceId: space?.id || null });
+
+    Toast.success('Unlinked', 'Shared access removed; existing transactions were not deleted');
+    render();
   }
 
   // ── Toggle notification ────────────────────

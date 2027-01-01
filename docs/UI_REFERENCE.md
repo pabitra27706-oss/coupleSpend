@@ -62,8 +62,9 @@ working copies removed after final UI phase. Cleanup date: —.
 | Analytics — trend/category/payment/day-of-week, period 1m–1y | `page-analytics`, `js/features/analytics.js` | Web | ✅ shipped |
 | Budget — category limits, progress, donut, tips | `page-budget`, `js/features/budget.js` | Web | ✅ shipped |
 | Notifications centre | `page-notifications`, `js/features/notifications.js` | Web (in-app) → Android delivery A2 | ✅ shipped (in-app) |
-| Settings — profile, partner link (UID today), theme/accent/colours/font/currency, export/backup, danger zone | `page-settings`, `js/pages/settings.js` | Web | ✅ shipped (replace: invite-code join W1; wallet/goal/notification entries W3/A2) |
-| Invite sheet (link/QR/code, WhatsApp share) | new | Web | 📋 W1 |
+| Settings — profile, theme/accent/colours/font/currency, export/backup, danger zone | `page-settings`, `js/pages/settings.js` | Web | ✅ shipped |
+| Settings — combined **People & spaces**: invite code/link primary, members/roles, legacy User-ID under Advanced / legacy | `js/features/spaces.js`, `js/pages/settings.js` | Web | 🚧 E1 code complete; phone approval pending |
+| Invite sheet (link/QR/code, WhatsApp share) | `js/features/spaces.js` | Web | 🚧 E1 join-proof flow; live two-account test pending |
 | Space switcher + members/roles | new | Web | 📋 W1 (roles UI W4) |
 | Balances / Settle sheet (who→whom, UPI button, record payment) | new | Web | 📋 W2 |
 | Wallets list + transfer; Goals list/detail; Bills hub; Lent/EMI list | new | Web | 📋 W3 |
