@@ -75,7 +75,17 @@ weak chat and treat its output as final.
   **NOT DONE (owner):** deploy `firestore.rules` in Firebase Console;
   phone-viewport verification; two-account rules test. Until rules
   deploy, app runs in legacy-couple fallback (by design).
-- Next: owner verification of W1–W4 → then **A0 decision gate**
+- **Enhancement plan 📋 (owner-directed 2027-01-01):**
+  `docs/ENHANCEMENT-PLAN.md` — diagnosis of the two-account linking
+  failure (rules not deployed; `checkPendingLink()` referenced but
+  never built; legacy-only space sync; joiner-read rules gap) and
+  oversized spacing (double-padded mounts), with stepwise path
+  E0–E5 + owner decisions D1–D4. **Plan-first: no fixes applied
+  until owner approves each step.** On the owner's earlier
+  "fix it" turn, draft fixes were reverted uncommitted — code is
+  exactly at `4982930`.
+- Next: owner reviews the plan + picks D1–D4 → E0 (deploy
+  `firestore.rules`) when owner says go → then **A0 decision gate**
   (Android mode/package/signing/Blaze) — GATE, ask owner first.
 - Open risks / owner items: [ ] A0 Android mode + package ID + signing
   (GATE, not yet) · [ ] Blaze/local-only notification choice (GATE) ·

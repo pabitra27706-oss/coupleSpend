@@ -75,6 +75,8 @@ Login Page  →  Dashboard  →  Compare  →  Analytics
 - ⚠️ **Deploy `firestore.rules`** (repo root) in Firebase Console ▸
   Firestore ▸ Rules for the new collections — until then the app runs
   in legacy-couple fallback mode. See `docs/phases/01-spaces-core.md`
+- 📋 Enhancement path (linking overhaul E1, spacing E2, …):
+  `docs/ENHANCEMENT-PLAN.md` — plan-first, owner review pending
 
 ### Compare
 - Side by side monthly spending

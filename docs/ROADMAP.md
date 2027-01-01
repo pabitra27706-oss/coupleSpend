@@ -25,6 +25,22 @@ Bootstrapped from AppFlow @ `6e3e3420d516eb3d93914fa9de4fd82915ade96a` on 2027-0
 | W3 | **Money complete** — W3.1 Wallets (Cash/Bank/UPI/Card, opening balance, transfers; balance reproducible from txns) · W3.2 Savings Goals (target amount+date, monthly contribution, personal + joint) · W3.3 Bills & Subscriptions hub over existing Recurring (due date, who-pays, remind-on-open) · W3.4 Lent/Borrowed/EMI tracker (due dates, partial repayments) | Preview URL: all four work in Solo **and** Couple spaces; wallet balances reconcile to transaction sums on screen; goal progress = contributions/target everywhere shown | 🚧 in progress |
 | W4 | **Easy entry + polish** — W4.1 CSV/UPI statement import (on-device parse → preview → dedupe → confirm-to-save) · W4.2 voice quick-add (browser speech + manual fallback) · W4.3 receipt scan, **text only** (no photo stored; defer cleanly if OCR lib fails reuse scan) · W4.4 custom categories · comments/reactions + activity log · roles (owner/member/view-only) · monthly money summary | Preview URL: import writes nothing before confirmation and skips duplicates; voice failure path is plain manual entry; **zero** image/base64 docs in Firestore (quota check reported); view-only role cannot add/edit (rules test) | 🚧 in progress |
 
+## Enhancement track — owner-directed polish path (plan first, then step-by-step)
+
+Full diagnosis + step definitions: `docs/ENHANCEMENT-PLAN.md`.
+Owner directive 2027-01-01: document the path, review, then implement
+in several verified steps so nothing breaks. No code changes land
+until the owner approves each step.
+
+| # | Step | Done means | Status |
+|---|---|---|---|
+| E0 | Deploy current `firestore.rules` in Firebase Console (owner action) + two-account baseline link attempt | Partner-doc read no longer denied; baseline behaviour recorded | 📋 planned |
+| E1 | Connecting accounts rebuilt invite-first: combined People & spaces settings · build missing `checkPendingLink()` · link/unlink sync ANY active space · joiner-read rules fix (decision D1) · honest permission errors | Two-account matrix passes: invite join, legacy ID link both directions, wrong/expired code rejected, unlink hides data both ways, old data intact | 📋 planned |
+| E2 | Spacing & density pass: mount double-padding removed, density tiers, Settings rhythm; 48dp target audit | Owner approves before/after screenshots for Dashboard/Compare/Budget/Settings | 📋 planned |
+| E3 | Findability: Balances/Money Hub/Quick Add placement + labels (routes unchanged) | Features discoverable in ≤2 taps from their tab; no hash changes | 📋 planned |
+| E4 | Onboarding empty states ("Invite someone" CTA; wrong-account invite message) | Solo/empty states offer one clear connect action | 📋 planned |
+| E5 | Hardening: `docs/TESTING.md` two-account matrix, third-account rules test, W0 regression, quota record | Matrix fully green or gaps listed honestly | 📋 planned |
+
 ## Android track — later, only for better notifications
 
 | # | Phase (2–4 parts) | Done means | Status |
@@ -45,6 +61,10 @@ Bootstrapped from AppFlow @ `6e3e3420d516eb3d93914fa9de4fd82915ade96a` on 2027-0
   Android A1 must consume the root site as-is until then
 
 *History: W0 ✅ 2027-01-01 (`docs/phases/00-docs-baseline.md`).
+Enhancement plan written 2027-01-01 (`docs/ENHANCEMENT-PLAN.md`, E0–E5 📋,
+owner review pending; diagnosis: rules-undeployed read denial +
+missing `checkPendingLink()` + legacy-only space sync + joiner-read
+rules gap + mount double-padding).
 W1–W4 🚧 2027-01-01 overnight session: code complete + logic tests
 green; **owner phone verification + `firestore.rules` console deploy
 still pending** (records: `docs/phases/01…04`). Next after owner

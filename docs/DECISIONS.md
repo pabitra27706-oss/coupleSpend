@@ -97,6 +97,26 @@
 - Exit-gate honesty: W1–W4 are 🚧 not ✅ until owner phone
   verification + rules deploy + two-account test are done.
 
+## 2027-01-01 — Owner directive: enhancement PLAN first, fixes stepwise later
+
+- Owner reported: two-account couple linking fails (raw User-ID
+  method), some spacing very big. Then directed: **do not fix now** —
+  research + document a comprehensive enhancement path, push it,
+  owner reviews, implementation follows in several verified steps
+  (`docs/ENHANCEMENT-PLAN.md`, steps E0–E5).
+- Draft code fixes prepared mid-turn were **reverted uncommitted**;
+  shipped code remains at `4982930`. Diagnosis recorded in the plan:
+  rules-undeployed partner-read denial (`settings.js` link step 1),
+  `checkPendingLink()` referenced but never implemented, space sync
+  legacy-only, space-read rule blocks invite joiners, separate
+  `.page-content` mounts double the padding.
+- Research adopted: invite-first linking (Splitwise/Honeydue
+  patterns, avoiding Honeydue's delete-account trap); production
+  invite-join rules patterns (code-lookup docs, join-proof
+  subcollection, code-checked joins); ≥48dp targets / ≥8dp
+  separation density rhythm (Material 3, BBC). Owner decisions
+  D1–D4 in the plan gate E1/E2 choices — ask once, in that batch.
+
 ## Third-party licences (everything shipped — verify rows at each phase scan)
 
 Current shipped dependencies (pinned in HTML; licence column to be
