@@ -125,6 +125,11 @@ const router = (() => {
     if (route.init) {
       route.init();
     }
+
+    // W1+ feature mounts (Balances, Money Hub, ...) hook in here
+    if (typeof window !== 'undefined' && typeof window.onPageShown === 'function') {
+      try { window.onPageShown(page); } catch (e) { console.warn('onPageShown failed:', e?.message); }
+    }
     
     // Scroll to top
     const main = document.getElementById('app-main');

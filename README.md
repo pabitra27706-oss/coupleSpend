@@ -60,6 +60,22 @@ Login Page  →  Dashboard  →  Compare  →  Analytics
 - Real-time sync between accounts
 - Partner activity notifications
 
+### Spaces, Splits & Money Hub (W1–W4, 2027-01-01)
+- **Spaces**: Solo / Couple / Family / Group — pick a mode at signup
+  (partner optional), invite by link / QR / 6-digit code, switch
+  spaces from the header chip; existing couples migrate automatically
+- **Split & settle**: paid-by + equal/%/exact/shares splits, balances
+  with fewest-payments settle-up, UPI settle links, private
+  transactions
+- **Money Hub** (Budget page): wallets with real balances + transfers,
+  savings goals, bills & subscriptions hub, lent/borrowed/EMI tracker
+- **Quick add** (Dashboard): CSV/UPI statement import with preview +
+  duplicate skip, voice add, receipt-photo text scan (photo never
+  stored), custom categories, comments/reactions, activity log
+- ⚠️ **Deploy `firestore.rules`** (repo root) in Firebase Console ▸
+  Firestore ▸ Rules for the new collections — until then the app runs
+  in legacy-couple fallback mode. See `docs/phases/01-spaces-core.md`
+
 ### Compare
 - Side by side monthly spending
 - Category breakdown comparison

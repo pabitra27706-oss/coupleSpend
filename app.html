@@ -38,6 +38,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
 </head>
 <body>
 
@@ -76,6 +77,17 @@
 
       <!-- Right: Actions -->
       <div class="header-right" id="header-actions">
+        <!-- Space switcher chip (W1) -->
+        <button
+          class="btn btn-ghost header-action space-chip"
+          id="space-chip"
+          onclick="SpacesUI.openSwitcher()"
+          aria-label="Switch space"
+          style="width:auto;padding:0 10px;gap:6px;display:flex;align-items:center"
+        >
+          <span id="space-chip-label" style="font-size:13px;font-weight:600;max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Space</span>
+        </button>
+
         <!-- Notification Bell -->
         <button
           class="btn btn-icon btn-ghost header-action"
@@ -126,6 +138,9 @@
           <div class="skeleton" style="height:180px;border-radius:16px"></div>
         </div>
       </div>
+      <div class="page-content" id="quickadd-mount">
+        <!-- Filled by quickadd.js (W4) -->
+      </div>
     </section>
 
     <!-- ── Transactions Page ───────────── -->
@@ -140,6 +155,9 @@
       <div class="page-content" id="compare-content">
         <!-- Filled by compare.js -->
       </div>
+      <div class="page-content" id="balances-mount">
+        <!-- Filled by balances.js (W2) -->
+      </div>
     </section>
 
     <!-- ── Analytics Page ─────────────── -->
@@ -153,6 +171,9 @@
     <section class="page" id="page-budget">
       <div class="page-content" id="budget-content">
         <!-- Filled by budget.js -->
+      </div>
+      <div class="page-content" id="money-mount">
+        <!-- Filled by moneyhub.js (W3) -->
       </div>
     </section>
 
@@ -376,6 +397,35 @@
         </div>
       </div>
 
+      <!-- Paid by (W2) -->
+      <div class="input-group">
+        <label class="input-label" for="tx-paidby">Paid by</label>
+        <select class="input" id="tx-paidby"></select>
+      </div>
+
+      <!-- Split controls (W2, filled by JS) -->
+      <div id="tx-split-host"></div>
+
+      <!-- Wallet + privacy (W3/W2) -->
+      <div class="form-row-2">
+        <div class="input-group">
+          <label class="input-label" for="tx-wallet">Wallet</label>
+          <select class="input" id="tx-wallet">
+            <option value="">No wallet</option>
+          </select>
+        </div>
+      </div>
+      <div class="settings-toggle-row" style="margin-bottom:14px">
+        <div class="settings-row-info">
+          <div class="settings-row-label">Private transaction</div>
+          <div class="settings-row-desc">Only you can see this, even in a shared space</div>
+        </div>
+        <label class="toggle">
+          <input type="checkbox" id="tx-private" />
+          <div class="toggle-track"><div class="toggle-thumb"></div></div>
+        </label>
+      </div>
+
       <!-- Save Button -->
       <button
         class="btn btn-primary btn-full btn-lg"
@@ -429,7 +479,13 @@
 <script src="js/ui/theme.js"></script>
 
 <!-- ── Scripts: Features ─────────────────── -->
+<script src="js/features/splits.js"></script>
 <script src="js/features/transactions.js"></script>
+<script src="js/features/spaces.js"></script>
+<script src="js/features/balances.js"></script>
+<script src="js/features/moneyhub.js"></script>
+<script src="js/features/comments.js"></script>
+<script src="js/features/quickadd.js"></script>
 <script src="js/features/budget.js"></script>
 <script src="js/features/recurring.js"></script>
 <script src="js/features/analytics.js"></script>
@@ -443,7 +499,6 @@
 <script src="js/pages/dashboard.js"></script>
 <script src="js/pages/settings.js"></script>
 <script src="js/pages/transactions-page.js"></script>
-<script src="js/pages/analytics-page.js"></script>
 
 <!-- ── App Init ──────────────────────────── -->
 <script>
@@ -520,6 +575,22 @@ auth.onAuthStateChanged(async (user) => {
 
     // Init transaction modal defaults
     initTransactionModal();
+
+    // ── W1–W4 feature wiring ──────────────
+    if (window.SpacesUI) SpacesUI.init();
+    if (window.QuickAdd) QuickAdd.init();
+    window.onPageShown = (page) => {
+      if (page === 'compare' && window.BalancesUI) BalancesUI.render();
+      if (page === 'budget' && window.MoneyHub) MoneyHub.render();
+    };
+    const _wRefresh = () => {
+      const cur = (window.router && router.getCurrent && router.getCurrent()) || '';
+      if (cur === 'compare' && window.BalancesUI) BalancesUI.render();
+      if (cur === 'budget' && window.MoneyHub) MoneyHub.render();
+    };
+    ['spaceTxns', 'transactions', 'partnerTxns', 'currentMonth', 'spaces', 'recurring'].forEach(k => {
+      try { store.subscribe(k, _wRefresh); } catch (e) {}
+    });
 
     // Show app, hide loading guard
     guard.classList.add('hidden');

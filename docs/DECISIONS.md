@@ -80,6 +80,23 @@
   extracted text only; storing base64 in Firestore would burn Spark
   quota. Avatars stay Google-photo/initials (current behaviour).
 
+## 2027-01-01 (overnight session, owner-authorized) — W1–W4 implementation notes
+
+- **Security rules now live in-repo** (`firestore.rules` +
+  `firebase.json`): member-scoped spaces/invites/settlements/wallets/
+  goals/debts/comments/activity; legacy partner read preserved.
+  **Deployment is an owner console action — NOT DONE yet.** Deploying
+  before/after the code release is safe (legacy behaviour preserved).
+- **Balances scope:** selected month's split expenses minus that
+  month's settlements only; legacy (no-`splits`) transactions never
+  create debt. Revisit only if owner asks for all-time balances.
+- **New runtime dependencies:** qrcode-generator 1.4.4 (jsDelivr,
+  invite QR — upstream licence MIT; verify row at next licence scan) ·
+  Tesseract.js 5 (lazy-loaded on first receipt scan only; Apache-2.0
+  upstream; verify at next scan). Both degrade cleanly when offline.
+- Exit-gate honesty: W1–W4 are 🚧 not ✅ until owner phone
+  verification + rules deploy + two-account test are done.
+
 ## Third-party licences (everything shipped — verify rows at each phase scan)
 
 Current shipped dependencies (pinned in HTML; licence column to be

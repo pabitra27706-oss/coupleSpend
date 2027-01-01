@@ -67,9 +67,16 @@ weak chat and treat its output as final.
   launch · Spark only · Spaces model, implement-all phased W1→W4 ·
   keep name CoupleSpend for now (reopen at A0) — full log:
   `docs/DECISIONS.md` (never re-ask; changing one is a GATE).
-- Next: **W1 — Spaces core** — parts W1.1 mode chooser + optional
-  partner · W1.2 invite link/QR/code · W1.3 space switcher +
-  `partnerId` migration. Done means: see `docs/ROADMAP.md` W1 row.
+- **W1–W4 🚧 implemented 2027-01-01 (overnight session, owner-
+  authorized)** — Spaces/invites/splits/balances/settle/wallets/
+  goals/bills/lent/import/voice/receipt-text/comments/activity.
+  Logic tests green (`node tests/logic.test.js`). Records:
+  `docs/phases/01-spaces-core.md` … `04-quick-add-polish.md`.
+  **NOT DONE (owner):** deploy `firestore.rules` in Firebase Console;
+  phone-viewport verification; two-account rules test. Until rules
+  deploy, app runs in legacy-couple fallback (by design).
+- Next: owner verification of W1–W4 → then **A0 decision gate**
+  (Android mode/package/signing/Blaze) — GATE, ask owner first.
 - Open risks / owner items: [ ] A0 Android mode + package ID + signing
   (GATE, not yet) · [ ] Blaze/local-only notification choice (GATE) ·
   [ ] CI/deploy workflow addition (GATE — changes publishing) ·

@@ -3,8 +3,8 @@
 //  CoupleSpend PWA
 // ─────────────────────────────────────────
 
-const STATIC_CACHE  = 'couplespend-static-v2';
-const DYNAMIC_CACHE = 'couplespend-dynamic-v2';
+const STATIC_CACHE  = 'couplespend-static-v3';
+const DYNAMIC_CACHE = 'couplespend-dynamic-v3';
 
 // ── Files to cache ────────────────────────
 const STATIC_ASSETS = [
@@ -39,10 +39,15 @@ const STATIC_ASSETS = [
   './js/features/export.js',
   './js/features/share.js',
   './js/features/backup.js',
+  './js/features/splits.js',
+  './js/features/spaces.js',
+  './js/features/balances.js',
+  './js/features/moneyhub.js',
+  './js/features/comments.js',
+  './js/features/quickadd.js',
   './js/pages/dashboard.js',
   './js/pages/settings.js',
-  './js/pages/transactions-page.js',
-  './js/pages/analytics-page.js'
+  './js/pages/transactions-page.js'
 ];
 
 // ── Install ───────────────────────────────
@@ -203,4 +208,4 @@ self.addEventListener('message', (event) => {
   }
 });
 
-console.log('[SW] CoupleSpend Service Worker v2 loaded');
+console.log('[SW] CoupleSpend Service Worker v3 loaded');
