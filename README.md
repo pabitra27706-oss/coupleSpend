@@ -16,6 +16,24 @@ https://pabitra27706-oss.github.io/coupleSpend/
 
 ---
 
+## Project Docs (read first — full AppFlow docs-system, adapted)
+
+Root manuals (start here in any new chat):
+- [rule.md](rule.md) — operating manual: laws, gates, Spark invariants, definition of done
+- [prompt.md](prompt.md) — self-contained continuation prompt + living state (paste into the next chat)
+
+Planning set in `docs/`:
+- [Workflow](docs/WORKFLOW.md) — website first, Android later for notifications; tracks W0–W4 / A0–A3
+- [Rules](docs/RULES.md) — Spark-free limits, Spaces/split/settle product rules, security & notification rules, gates (PR / merge / deploy / money)
+- [Research](docs/RESEARCH.md) — current-app assessment, competitor evidence, reuse map, hosted-service review, kill test
+- [Roadmap](docs/ROADMAP.md) — numbered phases with "Done means" per phase
+- [Decisions](docs/DECISIONS.md) — anti-re-ask register (owner / agent decisions, licences, open GATEs)
+- [UI Reference](docs/UI_REFERENCE.md) — frozen design tokens, screen inventory, component checklist
+- [Website](docs/WEBSITE.md) — every product page specified; future dedicated site spec
+- Phase records: [`docs/phases/00-docs-baseline.md`](docs/phases/00-docs-baseline.md) (W0 ✅) — one record per phase from W1 on
+
+---
+
 ## Screenshots
 
 ```
